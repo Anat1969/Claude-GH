@@ -18,6 +18,7 @@ on:
       - tools/conflict-check.mjs
       - rules/**
       - docs/retired-rules.json
+      - account-skill/**
       - docs/MASTER.md
 permissions:
   contents: write

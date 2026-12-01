@@ -16,7 +16,7 @@ const registry = JSON.parse(readFileSync(join(root, 'docs/retired-rules.json'), 
 
 // קובצי ההנחיות הפעילים: מה שכל שיחה טוענת.
 const files = [
-  'CLAUDE.md', 'context/CORE.md', 'context/UPGRADE.md', 'docs/MASTER.md', 'docs/workflow.md',
+  'CLAUDE.md', 'context/CORE.md', 'account-skill/anat-standards/SKILL.md', 'context/UPGRADE.md', 'docs/MASTER.md', 'docs/workflow.md',
   ...readdirSync(join(root, 'rules')).filter(f => f.endsWith('.md')).map(f => `rules/${f}`),
   ...readdirSync(join(root, '.claude/skills')).flatMap(d => {
     const dir = `.claude/skills/${d}`;

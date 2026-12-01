@@ -113,7 +113,7 @@ Next in the portfolio: plan for residents (urban renewal, clearance and rebuild)
 
 - **הכלי:** `templates/tts.py`, עם הקולות של קריאה בקול ב-Microsoft Edge. בחינם ובלי מפתח. הקולות: `he-IL-HilaNeural` (הילה, נבחר ב-03.11.2026 ובוטל) ו-`he-IL-AvriNeural` (אברי).
 - **הערכה, לא עובדה:** זה שימוש לא רשמי בשירות. הוא עובד היום, ואין התחייבות שימשיך לעבוד. החלופה הרשמית: Google Cloud Text-to-Speech, עם מפתח וחשבון חיוב.
-- **בתסריט:** `"voice": "he-IL-HilaNeural"`, ולכל סצנה `"say"`. גם `sayTitle` ו-`sayClose` לכרטיסים.
+- **בתסריט:** `"voice": "Aoede"` דרך `tts-gemini.py` (סקיל `anat-demo-video`; הילה ואברי נפסלו ב-01.12.2026), ולכל סצנה `"say"`. גם `sayTitle` ו-`sayClose` לכרטיסים.
   - כל סצנה נמשכת לפחות כמו המשפט שלה.
   - המשפט מתחיל רק כשהמסך מוכן.
   - שלב `pre` רץ לפני המשפט, כדי ששכבה איטית כבר תופיע כשהילה מזכירה אותה.
