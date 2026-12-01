@@ -16,7 +16,7 @@ const registry = JSON.parse(readFileSync(join(root, 'docs/retired-rules.json'), 
 
 // קובצי ההנחיות הפעילים: מה שכל שיחה טוענת.
 const files = [
-  'CLAUDE.md', 'context/CORE.md', 'account-skill/anat-standards/SKILL.md', 'context/UPGRADE.md', 'docs/MASTER.md', 'docs/workflow.md',
+  'CLAUDE.md', 'context/CORE.md', 'account-skill/anat-standards/SKILL.md', 'account-skill/anat-article-standards/SKILL.md', 'context/UPGRADE.md', 'docs/MASTER.md', 'docs/workflow.md',
   ...readdirSync(join(root, 'rules')).filter(f => f.endsWith('.md')).map(f => `rules/${f}`),
   ...readdirSync(join(root, '.claude/skills')).flatMap(d => {
     const dir = `.claude/skills/${d}`;
@@ -27,7 +27,7 @@ const files = [
 // סעיפי היסטוריה: מתעדים מה הוחלף, ולכן מותר להזכיר בהם את הישן.
 const HISTORY = /^#{1,4}\s*(יומן תיקונים|הוחלף|למדנו בבנייה|יומן|היסטוריה)/;
 // שורה שמכריזה על ההחלפה עצמה, או ניסוח מחוק.
-const REPLACING = /מחליף|הוחלף|במקום ה?["״]|~~|לא עוד|בוטל|ביטלה|נפסל|פסלה|אף פעם לא|לא חלה/;
+const REPLACING = /(^|[\s(])אין |מחליף|הוחלף|במקום ה?["״]|~~|לא עוד|בוטל|ביטלה|נפסל|פסלה|אף פעם לא|לא חלה/;
 
 function activeLines(file) {
   const out = [];
