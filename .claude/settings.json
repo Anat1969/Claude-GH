@@ -16,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/hebrew-check.mjs\" --hook"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/stop-gate.sh\"",
+            "timeout": 60
           }
         ]
       }

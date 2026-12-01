@@ -32,6 +32,36 @@ export const UPGRADE_COMMAND =
   // בדיקת תשתית (26.11.2026): ענף ראשי main וענפים שלא מוזגו. נטען מ-Claude-GH, קריאה בלבד.
   `curl -fsS ${HEALTH_RAW} 2>/dev/null | bash -s -- "\${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null; exit 0`;
 
+// שער סוף הודעה (ענת, 01.12.2026: "תמיד תמזג ותפרוס", "בעברית בבקשה"): Stop hook בכל רמה, שנטען מ-Claude-GH.
+// חוסם הודעה באנגלית, שינויים שלא נשמרו או נדחפו, וענף עם קומיטים שלא הגיעו ל-main. tools/stop-gate.sh.
+const GATE_RAW = 'https://raw.githubusercontent.com/Anat1969/Claude-GH/main/tools/stop-gate.sh';
+const GATE_MARK = 'Anat1969/Claude-GH/main/tools/stop-gate.sh';
+export const GATE_COMMAND =
+  `f="\${TMPDIR:-/tmp}/anat-stop-gate.sh"; curl -fsS -m 10 -o "$f" ${GATE_RAW} 2>/dev/null || exit 0; bash "$f"`;
+
+function installGateHook(dir) {
+  const p = path.join(dir, '.claude', 'settings.json');
+  const settings = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+  settings.hooks ??= {};
+  settings.hooks.Stop ??= [];
+  const present = JSON.stringify(settings.hooks.Stop).includes(GATE_MARK);
+  if (!present) settings.hooks.Stop.push({ hooks: [{ type: 'command', command: GATE_COMMAND, timeout: 60 }] });
+  // הרשאות קבועות (סעיף 8 ב-CLAUDE.md): ממזגים allow ו-ask מהקובץ של Claude-GH, בלי לדרוס
+  const here = path.dirname(new URL(import.meta.url).pathname);
+  const src = path.join(here, '..', '.claude', 'settings.json');
+  if (fs.existsSync(src)) {
+    const base = JSON.parse(fs.readFileSync(src, 'utf8')).permissions ?? {};
+    settings.permissions ??= {};
+    for (const k of ['allow', 'ask']) {
+      const cur = settings.permissions[k] ?? [];
+      settings.permissions[k] = [...cur, ...(base[k] ?? []).filter((x) => !cur.includes(x))];
+    }
+  }
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(settings, null, 2) + '\n');
+  return present ? 'stop gate already installed' : 'stop gate installed';
+}
+
 const CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|py|sql|css|html)$/;
 const SKIP = /(^|\/)(node_modules|dist|build|\.next|coverage|vendor|gh-pages)\//;
 
@@ -97,5 +127,7 @@ else if (level > 0) action = 'would install';
 // סבב השדרוג נכנס בכל רמה
 const upgrade = flag === '--dry' ? 'would install upgrade hook' : installUpgradeHook(dir);
 action += `; ${upgrade}`;
+const gate = flag === '--dry' ? 'would install stop gate' : installGateHook(dir);
+action += `; ${gate}`;
 const note = level === 2 ? '; consider Graphify (docs/token-economy.md, section 5)' : '';
 console.log(`level ${level}: ${m.files} code files, ${m.lines} lines; ${action}${note}`);
