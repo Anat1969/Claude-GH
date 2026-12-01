@@ -8,7 +8,7 @@ The function answers {audio: base64 PCM, mime}; ffmpeg turns it into mp3 and tri
 import base64, json, os, ssl, subprocess, sys, time, urllib.request
 
 URL = os.environ.get('TTS_URL', 'https://ktqmwpbzcnzkhjskqisy.supabase.co/functions/v1/musicprompt-tts')
-STYLE = 'קראי בעברית, בקול חם, חי וטבעי, כמו קריינית של סרט תדמית קצר. קצב שיחה זורם, עם חיוך בקול, בלי הטעמה מוגזמת:'
+STYLE = 'קראי בעברית, בקול טבעי, רגוע וענייני, כמו מדריכה במוזיאון שמספרת למבקרת סקרנית. בלי התלהבות ובלי פאתוס, בלי הטעמה דרמטית. קצב שיחה זורם ושקט:'
 
 
 def main(voice, out, text, rate='+0%'):
