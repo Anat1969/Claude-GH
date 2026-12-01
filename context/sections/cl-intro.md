@@ -3,7 +3,7 @@
 
 זה המקור הקנוני להנחיות הכלליות לכל האפליקציות של ענת. הוא כולל רק כללים רוחביים, בלי פרטים של אפליקציה מסוימת.
 הפירוט המלא נמצא בסקיל המאוחד `.claude/skills/anat-app-builder/SKILL.md` שבריפו הזה, ושפת העיצוב עם רכיבים מוכנים ב-`.claude/skills/anat-design-language/SKILL.md`. בכל ריפו של אפליקציה, ה-CLAUDE.md המקומי מפנה לכאן ומוסיף רק את מה שייחודי לה.
-כשיש סתירה, הקובץ הזה והסקיל גוברים על סקילי בנייה ישנים (end-to-end-builder, master-app-builder ודומיהם).
+כשיש סתירה, הקובץ הזה והסקיל גוברים על סקילי בנייה ישנים: end-to-end-builder, master-app-builder, app-pic-build-cluade, code-app-builder-expert, base44-developer, dynamic-intuitive-app-architecture, ai-product-designer ו-visual-communication-designer. הם פורשים מהחשבון, והמצב של כל סקיל בחשבון רשום ב-`docs/account-skills.md` (01.12.2026).
 
 **סדר סמכות בסתירה בתוך Claude-GH** (01.12.2026, אחרי שנמצאו 26 סתירות פעילות): הכלל המאוחר בתאריך גובר, בכל קובץ שהוא. הוראה מפורשת של ענת בשיחה גוברת על שניהם. כשמכריעים, הנוסח הישן נמחק מכל הקבצים ולא רק מאחד, ונרשם ב-`docs/retired-rules.json`. הבדיקה `tools/conflict-check.mjs` רצה בכל PR וחוסמת את החזרה שלו.
 
