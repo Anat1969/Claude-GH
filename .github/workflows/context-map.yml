@@ -15,6 +15,11 @@ on:
       - context/**
       - tools/context-map.mjs
       - tools/variant-check.mjs
+      - tools/conflict-check.mjs
+      - rules/**
+      - docs/retired-rules.json
+      - account-skill/**
+      - docs/MASTER.md
 permissions:
   contents: write
 jobs:
@@ -31,6 +36,9 @@ jobs:
       - name: Variant exceptions declared
         if: github.event_name == 'pull_request'
         run: node tools/variant-check.mjs
+      - name: No retired rule still active
+        if: github.event_name == 'pull_request'
+        run: node tools/conflict-check.mjs
       - name: Regenerate on main
         if: github.event_name == 'push'
         run: |
