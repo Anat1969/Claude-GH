@@ -29,6 +29,11 @@
             "type": "command",
             "command": "curl -fsS https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/UPGRADE.md 2>/dev/null || cat \"$CLAUDE_PROJECT_DIR/context/UPGRADE.md\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/account-skills-check.mjs\" 2>/dev/null || true",
+            "timeout": 15
           }
         ]
       }
