@@ -52,5 +52,5 @@ for (const [s, f] of installed) {
 }
 
 if (!out.length) { console.log(`סקילים בחשבון: ${installed.size} נבדקו, אין סקיל שהתיישן.`); process.exit(0); }
-console.log(`סקילים בחשבון: ${installed.size} נבדקו. להציג לענת בראש השיחה, פעם אחת:`);
+console.log(`סקילים בחשבון: ${installed.size} נבדקו, מעותק שנשמר כשהשיחה נפתחה. אם ענת שינתה משהו בחשבון אחרי כן, בודקים שוב ב-ListSkills לפני שמציגים. להציג לענת בראש השיחה, פעם אחת:`);
 console.log(out.join('\n'));
