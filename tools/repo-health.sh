@@ -62,11 +62,23 @@ for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/ |
 done
 if [ -n "$unmerged" ]; then
   echo "- ענפים פתוחים: $open, ובהם עבודה שלא מוזגה:$unmerged"
-  echo "  לא ממזגים ולא מוחקים בלי לבדוק. מציגים לענת ברשימת אישור בלחיצה."
+  echo "  בודקים כל ענף מול main. מה שלא סותר: ממזגים לאפליקציה אחת עובדת, פורסים, ורק אז מוחקים את הענף."
+  echo "  ענף שסותר את main (עבודה שהוחלפה) מוצג לענת בשורה אחת, ולא נמחק בלי אישור."
 else
   echo "- ענפים פתוחים: $open, בלי עבודה שלא מוזגה."
 fi
+# שער סוף ההודעה (עברית, מיזוג ופריסה). בלעדיו כללי הסגירה לא נאכפים בריפו הזה (01.12.2026: חסר בכלי הוואטסאפ ובמתמטיקה).
+gate="no"
+grep -qs -e "Anat1969/Claude-GH/main/tools/stop-gate.sh" -e "tools/stop-gate.sh" .claude/settings.json && gate="yes"
+if [ "$gate" = "yes" ]; then
+  echo "- שער סוף הודעה: מותקן."
+else
+  problems=$((problems+1))
+  echo "- תקלה: שער סוף ההודעה לא מותקן, ולכן אין חסימה של מסירה בלי מיזוג."
+  echo "  Claude מריץ עכשיו את המתקין, והשינוי נכנס לקומיט של המשימה (בלי קומיט ופריסה נפרדים):"
+  echo "  curl -fsS -o /tmp/inst.mjs https://raw.githubusercontent.com/Anat1969/Claude-GH/main/tools/install-codemap-hook.mjs && node /tmp/inst.mjs ."
+fi
 echo "- הצעד הבא של Claude: ב-Vercel, get_project לפי שם הריפו. אם אין link לריפו, או שהפריסה האחרונה בייצור אינה על ${main_sha:0:7}, הפרויקט מנותק (הוראות ב-context/UPGRADE.md, סעיף 0)."
-printf '{"repo":"%s","default_branch":"%s","main_sha":"%s","open_branches":%s,"unmerged":"%s","problems":%s}\n' \
-  "$repo" "${default:-unknown}" "${main_sha:0:7}" "$open" "${unmerged# }" "$problems"
+printf '{"repo":"%s","default_branch":"%s","main_sha":"%s","open_branches":%s,"unmerged":"%s","stop_gate":"%s","problems":%s}\n' \
+  "$repo" "${default:-unknown}" "${main_sha:0:7}" "$open" "${unmerged# }" "$gate" "$problems"
 exit 0
