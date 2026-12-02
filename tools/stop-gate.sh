@@ -29,8 +29,11 @@ fi
 proj="${CLAUDE_PROJECT_DIR:-$PWD}"
 repos=()
 top=$(git -C "$proj" rev-parse --show-toplevel 2>/dev/null) && repos+=("$top")
+# בענן: הריפו שלצד הריפו של השיחה. שיחה על כמה ריפו נפתחת בתיקייה שמעליהם (למשל /home/user),
+# ואז מחפשים בתוכה, לא מעליה (02.12.2026: השער לא בדק מיזוג בשיחה של שלוש אפליקציות).
 if [ -n "${CLAUDE_CODE_REMOTE_SDK_URL:-}${CLAUDE_CODE_REMOTE:-}" ]; then
-  for d in "$(dirname "${top:-$proj}")"/*/; do
+  scan="$(dirname "${top:-$proj}")"; [ -z "${top:-}" ] && scan="$proj"
+  for d in "$scan"/*/ "$scan"/*/*/; do
     d="${d%/}"; [ -d "$d/.git" ] && [ "$d" != "${top:-}" ] && repos+=("$d")
   done
 fi
@@ -45,6 +48,8 @@ for r in "${repos[@]}"; do
   [ -z "$base" ] && continue
   # refspec מפורש: בשכפול רדוד או חלקי, "fetch origin main" לבד לא מעדכן את origin/main, והשער מתריע לשווא
   timeout 15 git -C "$r" fetch -q origin "+refs/heads/${base#origin/}:refs/remotes/$base" 2>/dev/null
+  # גם ענף העבודה, באותה דרך: בשכפול רדוד העותק המקומי שלו לא מתעדכן, והשער מנה קומיטים שכבר נדחפו (02.12.2026)
+  [ -n "$br" ] && timeout 15 git -C "$r" fetch -q origin "+refs/heads/$br:refs/remotes/origin/$br" 2>/dev/null
   if [ -n "$br" ]; then
     up=$(git -C "$r" rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null && echo "origin/$br" || echo "")
     if [ -z "$up" ]; then
