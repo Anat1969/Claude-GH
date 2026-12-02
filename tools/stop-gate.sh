@@ -50,6 +50,8 @@ for r in "${repos[@]}"; do
   timeout 15 git -C "$r" fetch -q origin "+refs/heads/${base#origin/}:refs/remotes/$base" 2>/dev/null
   # גם ענף העבודה, באותה דרך: בשכפול רדוד העותק המקומי שלו לא מתעדכן, והשער מנה קומיטים שכבר נדחפו (02.12.2026)
   [ -n "$br" ] && timeout 15 git -C "$r" fetch -q origin "+refs/heads/$br:refs/remotes/origin/$br" 2>/dev/null
+  # ענף שכולו כבר ב-main (למשל ענף עבודה שנבנה מחדש על main אחרי מיזוג) אין בו מה לדחוף ולמזג (02.12.2026)
+  git -C "$r" merge-base --is-ancestor HEAD "$base" 2>/dev/null && continue
   if [ -n "$br" ]; then
     up=$(git -C "$r" rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null && echo "origin/$br" || echo "")
     if [ -z "$up" ]; then
