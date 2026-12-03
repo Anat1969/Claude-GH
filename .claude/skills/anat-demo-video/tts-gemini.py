@@ -8,7 +8,10 @@ The function answers {audio: base64 PCM, mime}; ffmpeg turns it into mp3 and tri
 import base64, json, os, ssl, subprocess, sys, time, urllib.request
 
 URL = os.environ.get('TTS_URL', 'https://ktqmwpbzcnzkhjskqisy.supabase.co/functions/v1/musicprompt-tts')
-STYLE = 'קראי בעברית, בקול טבעי, רגוע וענייני, כמו מדריכה במוזיאון שמספרת למבקרת סקרנית. בלי התלהבות ובלי פאתוס, בלי הטעמה דרמטית. קצב שיחה זורם ושקט:'
+STYLE_CALM = 'קראי בעברית, בקול טבעי, רגוע וענייני, כמו מדריכה במוזיאון שמספרת למבקרת סקרנית. בלי התלהבות ובלי פאתוס, בלי הטעמה דרמטית. קצב שיחה זורם ושקט:'
+# the tone is chosen per film by its purpose (Anat, 2026-12-03): TTS_STYLE overrides the calm default
+STYLE = os.environ.get('TTS_STYLE') or STYLE_CALM
+TEMPO = os.environ.get('TTS_TEMPO', '1.0')  # 1.2 = burned into the file, for a page with a plain <video> (then the player stays at 1.0)
 
 
 def main(voice, out, text, rate='+0%'):
@@ -27,7 +30,7 @@ def main(voice, out, text, rate='+0%'):
             for part in j.get('mime', '').split(';'):
                 if 'rate=' in part:
                     sr = part.split('=')[1]
-            trim = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse'
+            trim = f'atempo={TEMPO},' + 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse'
             p = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', sr, '-ac', '1', '-i', 'pipe:0', '-af', trim, '-b:a', '128k', out], input=pcm)
             if p.returncode == 0 and os.path.getsize(out) > 1000:
                 return
