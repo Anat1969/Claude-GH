@@ -168,7 +168,27 @@ async function submit(kind, file, section, oldText, newText) {
   if (!r.ok) { let m = 'השמירה נכשלה'; try { m = (await r.json()).message || m; } catch (e) { /* */ } throw new Error(m); }
   const menu = $('ai-menu'); if (menu) menu.status = 'נשמר';
   await loadQueue(); render();
-  toast('נשמר בענן. ייכנס ל-Claude-GH תוך כ-10 דקות');
+  toast('נשמר בענן. נכנס עכשיו ל-Claude-GH, והדף יתעדכן לבד');
+  kick(); watchQueue();
+}
+/* מבקש מהשרת להפעיל מיד את המשימה שמכניסה לריפו (אם הוגדר לה מפתח), ובודק כל 20 שניות עד שהכלל נכנס */
+function kick() { fetch(`${SB}/functions/v1/cgh-apply`, { method: 'POST', headers: SBH, body: '{}' }).catch(() => {}); }
+let watching = null;
+function watchQueue() {
+  if (watching) return;
+  const before = new Set(S.queue.filter((q) => q.status === 'pending').map((q) => q.id));
+  if (!before.size) return;
+  watching = setInterval(async () => {
+    await loadQueue();
+    const nowDone = S.queue.filter((q) => before.has(q.id) && q.status !== 'pending');
+    if (nowDone.length) {
+      nowDone.forEach((q) => before.delete(q.id));
+      await refresh(true);
+      const ok = nowDone.filter((q) => q.status === 'applied').length;
+      toast(ok ? `${ok === 1 ? 'הכלל נכנס' : ok + ' כללים נכנסו'} ל-Claude-GH, והדף התעדכן` : 'שינוי לא נכנס. הסיבה בדף "פתיחה"');
+    } else render();
+    if (!before.size) { clearInterval(watching); watching = null; }
+  }, 20000);
 }
 async function cancel(id) {
   await fetch(`${SB}/rest/v1/rpc/cgh_cancel`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: id }) });
@@ -263,6 +283,52 @@ function bindItems(root, getItems) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-cancel]'); if (b) { e.stopPropagation(); cancel(+b.dataset.cancel); } });
 
+/* ---------- חיפוש בסרגל: כל השורות בכל הקבצים ---------- */
+let HL = null;
+function searchAll(q) {
+  const out = [], secs = allSections();
+  for (const s of secs) s.items.forEach((it) => { if (it.raw && (it.text || '').includes(q)) out.push({ to: '#rule-' + s.key, place: (s.n ? s.n + '. ' : '') + s.title, grp: s.grp, file: s.file, h: s.h, raw: it.raw, text: it.text }); });
+  for (const k of skillsLive()) k.doc.sections.forEach((sec) => sec.items.forEach((it) => { if (it.raw && (it.text || '').includes(q)) out.push({ to: '#skill-' + k.id, place: (k.cur ? k.cur.he : k.id) + ' · ' + sec.h, grp: 'סקיל', file: k.path, h: sec.h === 'פתיח' ? '' : sec.h, raw: it.raw, text: it.text }); }));
+  return out;
+}
+function snippet(t, q) {
+  const c = t.replace(/\*\*|==|`/g, ''), i = c.indexOf(q), a = Math.max(0, i - 40);
+  return esc((a ? '…' : '') + c.slice(a, i)) + '<mark>' + esc(q) + '</mark>' + esc(c.slice(i + q.length, i + q.length + 70)) + (c.length > i + q.length + 70 ? '…' : '');
+}
+const gq = $('#gq'), gres = $('#gres');
+let gsel = 0, glist = [];
+function drawSearch() {
+  const q = gq.value.trim();
+  if (q.length < 2 || !S.docs['CLAUDE.md']) { gres.hidden = true; return; }
+  glist = searchAll(q); gsel = 0;
+  gres.innerHTML = glist.length ? `<p class="gsum">${glist.length} שורות עם "${esc(q)}"${glist.length > 30 ? '. מוצגות 30 הראשונות' : ''}</p>` + glist.slice(0, 30).map((r, i) => `<button class="gr" data-g="${i}" aria-selected="${i === 0}"><span class="gp">${esc(r.grp)} · ${esc(r.place)}</span><span>${snippet(r.text, q)}</span></button>`).join('') : `<p class="gsum">אין שורה עם "${esc(q)}".</p>`;
+  gres.hidden = false;
+}
+function goResult(i) {
+  const r = glist[i]; if (!r) return;
+  HL = r; gres.hidden = true; gq.blur();
+  if (location.hash === r.to) onHash(); else location.hash = r.to;
+}
+gq.addEventListener('input', drawSearch);
+gq.addEventListener('focus', drawSearch);
+gq.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { gq.value = ''; gres.hidden = true; }
+  if (e.key === 'Enter') { e.preventDefault(); goResult(gsel); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); gsel = Math.max(0, Math.min(Math.min(glist.length, 30) - 1, gsel + (e.key === 'ArrowDown' ? 1 : -1))); $$('#gres .gr').forEach((b, j) => b.setAttribute('aria-selected', j === gsel)); }
+});
+gres.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-g]'); if (b) { e.preventDefault(); goResult(+b.dataset.g); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.gsearch')) gres.hidden = true; });
+function applyHL() {
+  if (!HL) return; const r = HL; HL = null;
+  const box = [...document.querySelectorAll('.items')].find((b) => b.dataset.file === r.file && b.dataset.h === (r.h || ''));
+  if (!box) return;
+  const det = box.closest('details'); if (det) det.open = true;
+  const items = r.file.endsWith('SKILL.md') ? (skillsLive().find((k) => k.path === r.file).doc.sections.find((x) => (x.h === 'פתיח' ? '' : x.h) === (r.h || '')) || { items: [] }).items : (allSections().find((x) => x.file === r.file && x.h === r.h) || { items: [] }).items;
+  const idx = items.findIndex((x) => x.raw === r.raw);
+  const el = box.querySelector(`.it[data-i="${idx}"]`); if (!el) return;
+  setTimeout(() => { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2600); }, 80);
+}
+
 /* ---------- views ---------- */
 const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'legend'];
 function onHash() {
@@ -285,6 +351,7 @@ function render() {
   if (route === 'rules') renderRules();
   if (route === 'skills') renderSkills();
   if (route === 'legend') renderLegend();
+  applyHL();
   $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
 }
 
@@ -500,7 +567,7 @@ try {
   if (c && c.files && c.files['CLAUDE.md']) { S = { ...S, ...c }; build(); setPulse(`עותק אחרון · ${ago(c.at)}`, false); }
 } catch (e) { /* */ }
 onHash();
-refresh(true);
+refresh(true).then(() => watchQueue());
 setInterval(() => { if (document.visibilityState === 'visible') refresh(true); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.at && Date.now() - new Date(S.at) > 60000) refresh(true); });
 }

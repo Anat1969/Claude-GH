@@ -305,3 +305,13 @@ code{unicode-bidi:isolate;direction:ltr}
 .it.new{background:linear-gradient(90deg,transparent,rgba(253,230,138,.35))}
 .tag.nw{background:var(--marker,#fde68a);color:#1c1c1a}
 .warn{margin:8px 0 0;padding:8px 12px;background:#fdecea;color:#8a1c12;font-size:15px}
+.gsearch{position:relative;flex:0 1 260px;margin-inline-start:auto}
+.gsearch input{width:100%;height:36px;border:1px solid var(--line);background:#fff;padding:0 12px;font:inherit;font-size:15px;border-radius:0}
+.gres{position:absolute;inset-inline-end:0;top:42px;width:min(560px,92vw);max-height:70vh;overflow:auto;background:#fff;box-shadow:0 12px 32px rgba(0,0,0,.14);z-index:40;padding:6px 0}
+.gres .gsum{margin:4px 14px 6px;font-size:13px;color:var(--ink2)}
+.gres .gr{display:grid;gap:2px;width:100%;text-align:start;background:none;border:0;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
+.gres .gr:hover,.gres .gr[aria-selected="true"]{background:#f3f2ee}
+.gres .gp{font-size:12px;color:var(--ink2);font-family:'IBM Plex Mono','IBM Plex Sans Hebrew',monospace}
+.it.flash{animation:flash 2.6s ease-out}
+@keyframes flash{0%,40%{background:var(--marker,#fde68a)}100%{background:transparent}}
+@media (max-width:700px){.gsearch{position:static;flex:1 1 120px}.gres{inset-inline:8px;top:62px;width:auto}}
