@@ -330,7 +330,7 @@ function applyHL() {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'legend'];
+const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'sched', 'legend'];
 function onHash() {
   let h = location.hash.slice(1) || 'cover';
   if (h.startsWith('skill-')) { curSkill = h.slice(6); skView = 'deck'; h = 'skills'; }
@@ -351,6 +351,8 @@ function render() {
   if (route === 'rules') renderRules();
   if (route === 'skills') renderSkills();
   if (route === 'legend') renderLegend();
+  if (route === 'inspire') renderInspire();
+  if (route === 'sched') renderSched();
   applyHL();
   $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
 }
@@ -433,6 +435,8 @@ function renderOpen() {
     ['#anatomy', 'הממשק', 'שכל', 'מסך דוגמה עם 19 נעצים, ורשימת בדיקה למסך שלך.'],
     ['#rules', 'הכללים', 'שכל', 'כל CLAUDE.md והכללים המשותפים, לקריאה ולעריכה.'],
     ['#skills', 'הסקילים', 'שכל', `${sk.length} מצגות, והמקור החי של כל סקיל.`],
+    ['#inspire', 'השראה', 'יצר', 'אתר, חיפוש או תמונה, שמזוקקים לכללים לאימוץ.'],
+    ['#sched', 'תזמונים', 'אמון', 'מה רץ לבד, מתי, ומה קרה בריצה האחרונה.'],
     ['#legend', 'מקרא ומקורות', 'אמון', 'מה אומר כל צבע וכל סימן, ומאיפה זה נקרא.']
   ].map(([h, t, w, d]) => `<a href="${h}"><span class="pw">פונה אל ${w}</span><h3>${t}</h3><p class="src" style="font-size:15px;color:var(--ink2)">${d}</p></a>`).join('');
 }
@@ -547,6 +551,158 @@ function drawGrid() {
 }
 $('#gridBtn').addEventListener('click', function () { const on = this.getAttribute('aria-pressed') !== 'true'; this.setAttribute('aria-pressed', on); $('#gov').classList.toggle('on', on); drawGrid(); });
 new ResizeObserver(drawGrid).observe($('#mock'));
+
+/* ---------- השראה: אתר, חיפוש או תמונה, שמזוקקים בשרת (cgh-scout) לרעיונות, וכל רעיון הוא כלל לאימוץ ---------- */
+let inKind = 'url', INS = [], inLoaded = false, inPoll = null, inImg = null;
+const IN_COPY = {
+  url: ['כתובת האתר', 'https://', 'הדף נקרא בשרת, והבינה מזקקת אותו לפי השפה שלך.'],
+  search: ['מה לחפש ברשת', 'למשל: ציר זמן אינטראקטיבי בעברית', 'חיפוש בגוגל דרך Gemini, עם קישורים למקורות. כשהמכסה החינמית נגמרה, יוצא זיקוק בלי חיפוש חי, ומסומן לאימות.'],
+  image: ['כתובת תמונה או סיכה מפינטרסט', 'https://pin.it/…', 'הבינה קוראת את התמונה: לוח צבעים, טיפוגרפיה, קומפוזיציה, ומנסחת אותם ככללים.']
+};
+async function loadIns() {
+  try { const r = await fetch(`${SB}/rest/v1/cgh_inspiration?select=*&order=id.desc&limit=30`, { headers: SBH }); if (r.ok) { INS = await r.json(); inLoaded = true; } } catch (e) { /* offline */ }
+}
+function setInKind(k) {
+  inKind = k; $$('[data-ik]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ik === k));
+  const [l, ph, hint] = IN_COPY[k]; $('#inLbl').textContent = l; $('#inInput').placeholder = ph; $('#inHint').textContent = hint;
+  $('#inInput').dir = k === 'search' ? 'rtl' : 'ltr'; $('#inUp').hidden = k !== 'image';
+}
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+const today = () => new Date().toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+function inCard(x) {
+  const r = x.result || {}, src = x.kind === 'search' ? `חיפוש: ${x.input}` : host(x.input);
+  const kindHe = { url: 'אתר', search: 'חיפוש', image: 'תמונה' }[x.kind];
+  if (x.status === 'pending' || x.status === 'working') return `<article class="incard wait"><span class="lbl">${kindHe} · ${esc(src)}</span><p class="ins">מזקק…</p><p class="note">זה לוקח בדרך כלל חצי דקה עד דקה.</p></article>`;
+  if (x.status === 'error') return `<article class="incard"><span class="lbl">${kindHe} · ${esc(src)}</span><p class="warn">הזיקוק לא הצליח: ${esc(String(r.error || '').slice(0, 160))}</p><div class="row"><button class="btn" data-inretry="${x.id}">ניסיון נוסף</button><button class="lnk" data-inhide="${x.id}">הסרה</button></div></article>`;
+  const img = r.image || x.image_url;
+  const pal = (r.palette || []).filter((c) => /^#[0-9a-f]{3,8}$/i.test(c)).map((c) => `<span class="sw" style="background:${c}" title="${c}"></span>`).join('');
+  const ideas = (r.ideas || []).map((d, i) => {
+    const file = d.domain === 'ux' ? 'rules/ux.md' : 'rules/design.md';
+    const adopted = S.queue.some((q) => q.new_text && q.new_text.includes(String(d.rule || '').slice(0, 40)));
+    return `<li><b>${esc(d.idea)}</b><span class="why">${esc(d.why || '')}</span><span class="rule"><span class="lbl">${file === 'rules/ux.md' ? 'חוויה' : 'עיצוב'}</span>${esc(d.rule || '')}</span>
+      ${adopted ? '<span class="st pending">נשלח לריפו</span>' : `<button class="btn" data-adopt="${x.id}:${i}">אימוץ ככלל</button>`}</li>`;
+  }).join('');
+  return `<article class="incard">${img ? `<div class="inimg"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>` : ''}
+    <div class="inbody"><span class="lbl">${kindHe} · ${esc(src)} · ${ago(x.created_at)}</span>
+    <h3 class="ins">${md(esc(r.title || ''))}</h3><p>${esc(r.summary || '')}</p>
+    ${x.requirement ? `<p class="src">הדרישה: ${esc(x.requirement)}</p>` : ''}
+    ${pal ? `<div class="pal">${pal}</div>` : ''}
+    ${r.typography || r.composition ? `<p class="src">${r.typography ? 'טיפוגרפיה: ' + esc(r.typography) + '. ' : ''}${r.composition ? 'קומפוזיציה: ' + esc(r.composition) : ''}</p>` : ''}
+    <ol class="ideas">${ideas}</ol>
+    ${r.nosearch ? '<p class="warn">בלי חיפוש חי: הדוגמאות מהזיכרון של המודל, ויש לאמת אותן לפני שמאמצים.</p>' : ''}
+    <p class="src">${(r.sources || []).slice(0, 5).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(' · ')}${r.engine ? ` · זוקק ב-${r.engine === 'gemini' ? 'Gemini' : 'Claude'}` : ''} <button class="lnk" data-inhide="${x.id}">הסרה</button></p></div></article>`;
+}
+function renderInspire() {
+  $('#inMic').innerHTML = micBtn();
+  const done = INS.filter((x) => x.status === 'done'), ideasN = done.reduce((a, x) => a + ((x.result || {}).ideas || []).length, 0);
+  $('#inTitle').textContent = done.length ? `${done.length} מקורות, ${ideasN} רעיונות לאימוץ` : 'מה שראית בחוץ, ככלל שלך';
+  $('#inList').innerHTML = INS.length ? INS.map(inCard).join('') : `<div class="empty">${inLoaded ? 'עוד אין השראות. מתחילים בטור: כתובת של אתר שאהבת, משהו לחפש, או תמונה.' : 'טוען…'}</div>`;
+  if (!inLoaded) loadIns().then(() => route === 'inspire' && renderInspire());
+  const busy = INS.some((x) => x.status === 'pending' || x.status === 'working');
+  if (busy && !inPoll) inPoll = setInterval(async () => { await loadIns(); if (route === 'inspire') renderInspire(); if (!INS.some((x) => x.status === 'pending' || x.status === 'working')) { clearInterval(inPoll); inPoll = null; } }, 6000);
+}
+/* תמונה מהמכשיר: מוקטנת ל-1280 פיקסלים ב-JPEG לפני השליחה */
+$('#inFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) { inImg = null; return; }
+  const bmp = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); inImg = c.toDataURL('image/jpeg', 0.85);
+  $('#inFileName').textContent = f.name;
+});
+$$('[data-ik]').forEach((b) => b.addEventListener('click', () => setInKind(b.dataset.ik)));
+async function scout(id, image) {
+  try { await fetch(`${SB}/functions/v1/cgh-scout`, { method: 'POST', headers: SBH, body: JSON.stringify({ id, image_b64: image || undefined }) }); } catch (e) { /* polled */ }
+  await loadIns(); if (route === 'inspire') renderInspire();
+}
+$('#inForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  let input = $('#inInput').value.trim(); const need = $('#inNeed').value.trim();
+  if (inKind === 'image' && !input && inImg) input = 'תמונה מהמכשיר';
+  if (input.length < 2) { toast(inKind === 'search' ? 'כתבי מה לחפש' : 'הדביקי כתובת'); return; }
+  if (inKind !== 'search' && !inImg && !/^https?:\/\//.test(input)) { toast('הכתובת צריכה להתחיל ב-https://'); return; }
+  const r = await fetch(`${SB}/rest/v1/rpc/cgh_inspiration_submit`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_kind: inKind, p_input: input, p_requirement: need || null, p_image_url: null }) });
+  if (!r.ok) { toast('השליחה נכשלה. נסי שוב בעוד דקה'); return; }
+  const id = await r.json(); const img = inKind === 'image' ? inImg : null;
+  $('#inInput').value = ''; $('#inNeed').value = ''; inImg = null; $('#inFile').value = ''; $('#inFileName').textContent = '';
+  const menu = $('ai-menu'); if (menu) menu.status = 'נשמר';
+  await loadIns(); renderInspire(); toast('נשמר. מזקק עכשיו');
+  scout(id, img);
+});
+$('#inList').addEventListener('click', async (e) => {
+  const h = e.target.closest('[data-inhide]'), rt = e.target.closest('[data-inretry]'), ad = e.target.closest('[data-adopt]');
+  if (h) { await fetch(`${SB}/rest/v1/rpc/cgh_inspiration_hide`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: +h.dataset.inhide }) }); INS = INS.filter((x) => x.id !== +h.dataset.inhide); renderInspire(); toast('הוסר'); }
+  if (rt) { const x = INS.find((y) => y.id === +rt.dataset.inretry); if (x) { x.status = 'working'; renderInspire(); scout(x.id); } }
+  if (ad) {
+    const [id, i] = ad.dataset.adopt.split(':').map(Number), x = INS.find((y) => y.id === id), d = x.result.ideas[i];
+    const file = d.domain === 'ux' ? 'rules/ux.md' : 'rules/design.md';
+    const from = x.kind === 'search' ? `חיפוש: ${x.input.slice(0, 40)}` : x.kind === 'image' ? `תמונה, ${host(x.input)}` : host(x.input);
+    const line = `- ${String(d.rule).replace(/\.$/, '')}. (${today()}, השראה: ${from})`;
+    if (!guard(ad, ad.closest('li'), line)) return;
+    ad.disabled = true;
+    try { await submit('add', file, null, null, line); renderInspire(); } catch (err) { ad.disabled = false; toast(err.message); }
+  }
+});
+
+/* ---------- תזמונים: תמונת מצב בענן (cgh_schedules) שמתעדכנת בסנכרון, ומשימות GitHub שנקראות חי ---------- */
+let SCH = [], SREQ = [], GH = null, scFilter = 'on', scLoaded = false;
+async function loadSched() {
+  try {
+    const [a, b] = await Promise.all([
+      fetch(`${SB}/rest/v1/cgh_schedules?select=*&order=enabled.desc,next_run.asc.nullslast,name`, { headers: SBH }),
+      fetch(`${SB}/rest/v1/cgh_schedule_requests?select=*&order=id.desc&limit=20`, { headers: SBH })
+    ]);
+    if (a.ok) SCH = await a.json(); if (b.ok) SREQ = await b.json(); scLoaded = true;
+  } catch (e) { /* offline */ }
+  if (!GH) {
+    try {
+      const [w, r] = await Promise.all([fetch(`${API}/actions/workflows`), fetch(`${API}/actions/runs?per_page=40`)]);
+      const wf = w.ok ? (await w.json()).workflows || [] : [], runs = r.ok ? (await r.json()).workflow_runs || [] : [];
+      GH = wf.filter((x) => x.state === 'active').map((x) => ({ ...x, last: runs.find((y) => y.workflow_id === x.id) }));
+    } catch (e) { GH = []; }
+  }
+}
+const GH_HE = { 'context-map': 'מפת ההקשר: נבנית מחדש אחרי כל שינוי בכללים', 'rule-queue': 'תור הכללים: מכניס לריפו עריכות מהאפליקציה, כל 10 דקות', 'delete-merged-branches': 'ניקוי ענפים שמוזגו' };
+const until = (d) => { const m = Math.round((new Date(d) - Date.now()) / 60000); if (m < 0) return 'עבר'; if (m < 60) return `בעוד ${m} דק'`; const h = Math.round(m / 60); if (h < 24) return `בעוד ${h} שע'`; return `בעוד ${Math.round(h / 24)} ימים`; };
+const fmt = (d) => new Date(d).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+function renderSched() {
+  if (!scLoaded) { $('#scList').innerHTML = '<div class="empty">טוען…</div>'; loadSched().then(() => route === 'sched' && renderSched()); return; }
+  const on = SCH.filter((x) => x.enabled), next = on.filter((x) => x.next_run).sort((a, b) => new Date(a.next_run) - new Date(b.next_run))[0];
+  const failed = SCH.filter((x) => x.enabled && /נכשל/.test(x.last_status || ''));
+  $('#scTitle').textContent = on.length === 1 ? `משימה פעילה אחת מתוך ${SCH.length}` : `${on.length} משימות פעילות מתוך ${SCH.length}`;
+  const synced = SCH.reduce((m, x) => (x.updated_at > m ? x.updated_at : m), '');
+  $('#scSince').innerHTML = `${next ? `<mark>הבאה: ${esc(next.name)}, ${until(next.next_run)}</mark>. ` : ''}${failed.length ? `<span class="bad">${failed.length === 1 ? 'משימה אחת נכשלה' : failed.length + ' משימות נכשלו'} בריצה האחרונה.</span> ` : ''}<span class="src">תמונת המצב עודכנה ${synced ? ago(synced) : '—'}.</span>`;
+  $$('[data-sf]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sf === scFilter));
+  const L = SCH.filter((x) => scFilter === 'all' || (scFilter === 'on' ? x.enabled : !x.enabled));
+  const pend = (id) => SREQ.filter((r) => r.schedule_id === id && r.status === 'pending');
+  $('#scList').innerHTML = L.length ? L.map((x) => {
+    const p = pend(x.id), bad = /נכשל/.test(x.last_status || '');
+    return `<article class="scrow${x.enabled ? '' : ' off'}"><div class="scwhen"><span class="big">${x.enabled && x.next_run ? until(x.next_run).replace('בעוד ', '') : '—'}</span><span class="lbl">${x.enabled ? (x.next_run ? fmt(x.next_run) : 'בלי מועד') : 'מושהית'}</span></div>
+      <div><h3>${esc(x.name)}</h3><p>${esc(x.purpose || '')}</p><p class="src">${esc(x.readable || 'חד־פעמית')}${x.last_run ? ` · ריצה אחרונה ${ago(x.last_run)}: <span class="${bad ? 'bad' : ''}">${esc(x.last_status || '')}</span>` : ''}</p>
+      ${p.length ? `<p>${p.map((r) => `<span class="st pending">ממתין: ${{ pause: 'השהיה', resume: 'הפעלה', time: 'שעה חדשה ' + esc(r.value || ''), note: 'הערה' }[r.action]}</span> <button class="lnk" data-sccancel="${r.id}">ביטול</button>`).join(' ')}</p>` : ''}
+      <div class="sced" hidden><input class="inp" placeholder="למשל: כל יום ב-08:30, או ראשון עד חמישי ב-07:00" aria-label="מועד חדש"><button class="btn pri" data-sctimego="${x.id}">שליחה</button></div></div>
+      <div class="scact">${x.kind === 'claude' ? `<button class="btn" data-screq="${x.id}:${x.enabled ? 'pause' : 'resume'}">${x.enabled ? 'השהיה' : 'הפעלה'}</button><button class="btn" data-sctime="${x.id}">שינוי שעה</button>` : ''}</div></article>`;
+  }).join('') : '<div class="empty">אין משימות בסינון הזה. "הכול" מציג את כולן.</div>';
+  $('#scGh').innerHTML = (GH || []).map((w) => {
+    const key = (w.path.split('/').pop() || '').replace(/\.ya?ml$/, ''), l = w.last, ok = l && l.conclusion === 'success';
+    return `<a href="${esc(l ? l.html_url : w.html_url)}" target="_blank" rel="noopener"><span class="ago">${l ? ago(l.created_at) : 'לא רצה'}</span><span>${esc(GH_HE[key] || w.name)}${l ? ` <span class="st ${ok ? 'applied' : l.conclusion ? 'failed' : 'pending'}">${ok ? 'הצליח' : l.conclusion ? 'נכשל' : 'רץ'}</span>` : ''}</span></a>`;
+  }).join('') || '<p class="note">לא נקרא כרגע (מגבלת קריאות של GitHub).</p>';
+  const ACT = { pause: 'השהיה', resume: 'הפעלה', time: 'שעה חדשה', note: 'הערה' }, ST = { pending: 'ממתין', applied: 'בוצע', cancelled: 'בוטל', error: 'לא בוצע' };
+  $('#scReq').innerHTML = SREQ.length ? SREQ.slice(0, 8).map((r) => { const t = SCH.find((x) => x.id === r.schedule_id); return `<div class="qrow"><span class="st ${r.status === 'applied' ? 'applied' : r.status === 'error' ? 'failed' : r.status === 'cancelled' ? 'canceled' : 'pending'}">${ST[r.status]}</span><span>${ACT[r.action]}${r.value ? ': ' + esc(r.value) : ''}<span class="src">${esc(t ? t.name : '')} · ${ago(r.created_at)}${r.note ? ' · ' + esc(r.note) : ''}</span></span><span></span></div>`; }).join('') : '<p class="note">עוד לא ביקשת שינוי.</p>';
+}
+async function schedReq(id, action, value) {
+  const r = await fetch(`${SB}/rest/v1/rpc/cgh_schedule_request`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_schedule: id, p_action: action, p_value: value || null }) });
+  if (!r.ok) { toast('השליחה נכשלה'); return; }
+  const menu = $('ai-menu'); if (menu) menu.status = 'נשמר';
+  await loadSched(); renderSched(); toast('נשמר. ייכנס בסנכרון הבא');
+}
+$$('[data-sf]').forEach((b) => b.addEventListener('click', () => { scFilter = b.dataset.sf; renderSched(); }));
+$('#v-sched').addEventListener('click', async (e) => {
+  const q = e.target.closest('[data-screq]'), t = e.target.closest('[data-sctime]'), g = e.target.closest('[data-sctimego]'), c = e.target.closest('[data-sccancel]');
+  if (q) { const [id, a] = q.dataset.screq.split(':'); schedReq(id, a); }
+  if (t) { const box = t.closest('.scrow').querySelector('.sced'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus(); }
+  if (g) { const v = g.previousElementSibling.value.trim(); if (v.length < 3) { toast('כתבי מתי'); return; } schedReq(g.dataset.sctimego, 'time', v); }
+  if (c) { await fetch(`${SB}/rest/v1/rpc/cgh_schedule_cancel`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: +c.dataset.sccancel }) }); await loadSched(); renderSched(); toast('הבקשה בוטלה'); }
+});
 
 /* ---------- logo menu ---------- */
 function setMenu() {

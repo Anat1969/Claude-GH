@@ -20,7 +20,7 @@
     <span>האפיון כממשק</span>
   </a>
   <nav class="nav" aria-label="ניווט תוכן">
-    <a href="#open">פתיחה</a><a href="#anatomy">הממשק</a><a href="#rules">הכללים</a><a href="#skills">הסקילים</a><a href="#legend">מקרא ומקורות</a>
+    <a href="#open">פתיחה</a><a href="#anatomy">הממשק</a><a href="#rules">הכללים</a><a href="#skills">הסקילים</a><a href="#inspire">השראה</a><a href="#sched">תזמונים</a><a href="#legend">מקרא ומקורות</a>
   </nav>
   <div class="gsearch" role="search"><input id="gq" type="search" placeholder="חיפוש בכל ההנחיות" aria-label="חיפוש בכל ההנחיות והסקילים" autocomplete="off"><div id="gres" class="gres" hidden></div></div>
   <span class="pulse" id="pulse" title="מתי נקרא המקור"><i></i><span id="pulseT">טוען מהמקור</span></span>
@@ -164,6 +164,67 @@
   <div class="page">
     <aside class="side" id="sklist"></aside>
     <div class="main" id="skmain"></div>
+  </div>
+</section>
+
+<!-- השראה: יצר ושכל. אתר, חיפוש או תמונה, שמזוקקים לכללים לאימוץ -->
+<section class="view" id="v-inspire">
+  <div class="head">
+    <div><span class="lbl">השראה</span><h1 id="inTitle">מה שראית בחוץ, ככלל שלך</h1></div>
+    <div class="how">
+      <div><span class="lbl">למה</span>רעיון טוב מאתר, מחיפוש או מתמונה הולך לאיבוד אם הוא לא הופך לכלל.</div>
+      <div><span class="lbl">מה עושים</span>מדביקים כתובת, כותבים מה לחפש, או מעלים תמונה מפינטרסט, ומוסיפים מה את מחפשת בה.</div>
+      <div><span class="lbl">מה יוצא</span>3 עד 5 רעיונות מזוקקים. "אימוץ ככלל" מכניס את הרעיון לכללי העיצוב או החוויה בריפו.</div>
+    </div>
+  </div>
+  <div class="page">
+    <aside class="side">
+      <div class="rail inrail" role="group" aria-label="סוג המקור">
+        <button class="chip" data-ik="url" aria-pressed="true">אתר</button>
+        <button class="chip" data-ik="search" aria-pressed="false">חיפוש ברשת</button>
+        <button class="chip" data-ik="image" aria-pressed="false">תמונה</button>
+      </div>
+      <form class="inform addbox" id="inForm">
+        <label class="lbl" id="inLbl" for="inInput">כתובת האתר</label>
+        <input id="inInput" class="inp" dir="ltr" placeholder="https://" autocomplete="off">
+        <label class="inup" id="inUp" hidden><input type="file" id="inFile" accept="image/*"><span>בחירת תמונה מהמכשיר</span><span class="src" id="inFileName"></span></label>
+        <label class="lbl" for="inNeed">מה את מחפשת בזה</label>
+        <textarea id="inNeed" placeholder="למשל: איך הם מציגים ציר זמן, או שפת צבע לאפליקציה של מים"></textarea>
+        <div class="row" style="display:flex;gap:8px"><span id="inMic"></span><button class="btn pri" id="inGo" type="submit">לזקק</button></div>
+        <p class="note" id="inHint">הדף נקרא בשרת, והבינה מזקקת אותו לפי השפה שלך. בלי התחברות.</p>
+      </form>
+    </aside>
+    <div class="main"><div id="inList" class="inlist"></div></div>
+  </div>
+</section>
+
+<!-- תזמונים: אמון. מה רץ, מתי, ומה קרה בריצה האחרונה -->
+<section class="view" id="v-sched">
+  <div class="head">
+    <div><span class="lbl">תזמונים</span><h1 id="scTitle">מה רץ לבד, ומתי</h1></div>
+    <div class="how">
+      <div><span class="lbl">למה</span>משימות שרצות לבד נשכחות, ומשימה שנכשלה בשקט לא עושה את עבודתה.</div>
+      <div><span class="lbl">מה עושים</span>רואים מה פעיל ומה הריצה הבאה. השהיה, הפעלה ושינוי שעה בלחיצה.</div>
+      <div><span class="lbl">מה יוצא</span>הבקשה נשמרת בענן, ונכנסת בסנכרון הבא (פעמיים ביום, 07:37 ו-19:37).</div>
+    </div>
+  </div>
+  <div class="page">
+    <aside class="side">
+      <span class="lbl">משימות בריפו (GitHub)</span>
+      <p class="note">רצות כל הזמן, בלי לחכות לסנכרון. נקרא חי.</p>
+      <div id="scGh" class="feed"></div>
+      <span class="lbl" style="display:block;margin-top:24px">בקשות שלך</span>
+      <div id="scReq" class="feed"></div>
+    </aside>
+    <div class="main">
+      <p class="since" id="scSince"></p>
+      <div class="rail" role="group" aria-label="סינון">
+        <button class="chip all" data-sf="all" aria-pressed="false">הכול</button>
+        <button class="chip" data-sf="on" aria-pressed="true">פעילות</button>
+        <button class="chip" data-sf="off" aria-pressed="false">מושהות</button>
+      </div>
+      <div id="scList" class="sclist"></div>
+    </div>
   </div>
 </section>
 

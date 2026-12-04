@@ -315,3 +315,49 @@ code{unicode-bidi:isolate;direction:ltr}
 .it.flash{animation:flash 2.6s ease-out}
 @keyframes flash{0%,40%{background:var(--marker,#fde68a)}100%{background:transparent}}
 @media (max-width:700px){.gsearch{position:static;flex:1 1 120px}.gres{inset-inline:8px;top:62px;width:auto}}
+
+/* השראה: טופס בטור, כרטיס לכל מקור. בורדו מסמן "כלל": השורה שתיכנס לריפו, והכפתור שמכניס אותה */
+:root{--bordo:#7a1f2b}
+.inrail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.inp{width:100%;border:1px solid var(--line);border-radius:0;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);min-height:44px}
+.inform textarea{width:100%;min-height:76px;border:1px solid var(--line);border-radius:0;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);resize:vertical}
+.inup{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.inup input{font-size:14px;max-width:100%}
+.inlist{display:grid;gap:16px}
+.incard{background:var(--paper);box-shadow:var(--sh);display:grid;grid-template-columns:minmax(0,1fr)}
+.incard:has(.inimg){grid-template-columns:minmax(0,38.2fr) minmax(0,61.8fr)}
+.incard.wait{padding:18px;background:var(--soft)}
+.incard.wait .ins{animation:breathe 1.6s ease-in-out infinite}@keyframes breathe{50%{opacity:.4}}
+.incard>.lbl,.incard>.warn,.incard>.row{padding:0 18px}.incard>.lbl{padding-top:14px}.incard>.row{display:flex;gap:12px;align-items:center;padding-bottom:14px}
+.inimg{background:var(--soft);min-height:180px}
+.inimg img{width:100%;height:100%;object-fit:cover;display:block}
+.inbody{padding:16px 18px;display:grid;gap:8px}
+.inbody h3{margin:0;font-weight:600;font-size:20px}
+.pal{display:flex;gap:4px}.pal .sw{width:34px;height:22px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.ideas{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:i}
+.ideas li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 10px;align-items:start;counter-increment:i}
+.ideas li::before{content:counter(i);font:300 22px/1 var(--num);grid-row:span 3;color:var(--gray)}
+.ideas li>b{grid-column:2}.ideas .why{grid-column:2;font-size:14px;color:var(--ink2)}
+.ideas .rule{grid-column:2;border-inline-start:3px solid var(--bordo);padding:4px 10px;background:color-mix(in srgb,var(--bordo) 6%,var(--paper));font-size:15px}
+.ideas .rule .lbl{color:var(--bordo);margin-inline-end:8px}
+.ideas li>.btn,.ideas li>.st{grid-column:3;grid-row:1/span 3;align-self:center;white-space:nowrap}
+.ideas li>.btn{min-height:38px;padding:6px 12px;background:var(--bordo);color:#fff}
+.ideas li>.btn:hover{background:color-mix(in srgb,var(--bordo) 85%,#000)}
+.ideas li .warn{grid-column:2/-1}
+/* תזמונים: שורה לכל משימה, המועד הבא גדול מימין */
+.bad{color:var(--bad);font-weight:600}
+.sclist{display:grid;gap:8px;margin-top:12px}
+.scrow{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:start;background:var(--paper);box-shadow:var(--sh);padding:14px 16px}
+.scrow.off{background:var(--soft);box-shadow:none}.scrow.off h3,.scrow.off .big{color:var(--gray)}
+.scrow h3{margin:0 0 2px;font-size:18px;font-weight:600}.scrow p{margin:2px 0}
+.scwhen{display:flex;flex-direction:column;gap:4px}.scwhen .big{font:300 26px/1.1 var(--num)}
+.scact{display:flex;flex-direction:column;gap:6px}.scact .btn{min-height:38px;padding:6px 12px}
+.sced{display:flex;gap:8px;margin-top:8px}
+@media (max-width:900px){.incard:has(.inimg){grid-template-columns:1fr}.inimg{max-height:240px}}
+@media (max-width:700px){.scrow{grid-template-columns:1fr}.scact{flex-direction:row}.ideas li{grid-template-columns:28px minmax(0,1fr)}.ideas li>.btn,.ideas li>.st{grid-column:2;grid-row:auto;justify-self:start}}
+@media (max-width:900px){#v-inspire .page>.main{order:0}}
+[hidden]{display:none!important}
+.inup input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.inup>span:first-of-type{background:var(--paper);box-shadow:var(--sh);padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
+.inup:hover>span:first-of-type{box-shadow:var(--sh2)}
+.inup{position:relative}
