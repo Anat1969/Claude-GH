@@ -300,3 +300,8 @@ details.sec .inner{padding:10px 8px 14px}
 @media (max-width:900px){.two{grid-template-columns:1fr}.feed a{grid-template-columns:1fr}}
 code{unicode-bidi:isolate;direction:ltr}
 @media (max-width:700px){#pulseT{display:none}}
+.since{font-size:17px;margin:0 0 16px}
+.since a{color:inherit;text-decoration:underline}
+.it.new{background:linear-gradient(90deg,transparent,rgba(253,230,138,.35))}
+.tag.nw{background:var(--marker,#fde68a);color:#1c1c1a}
+.warn{margin:8px 0 0;padding:8px 12px;background:#fdecea;color:#8a1c12;font-size:15px}
