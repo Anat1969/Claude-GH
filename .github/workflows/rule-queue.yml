@@ -1,0 +1,21 @@
+name: rule-queue
+# מכניס ל-Claude-GH כללים שענת הוסיפה או שינתה באפליקציה "האפיון כממשק" (tools/rule-queue.mjs).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rule-queue
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/rule-queue.mjs

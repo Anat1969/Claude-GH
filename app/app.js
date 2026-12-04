@@ -1,0 +1,438 @@
+// האפיון כממשק: אפליקציה חיה.
+// קריאה: בכל פתיחה, מ-Claude-GH עצמו, לפי ה-sha האחרון של main. אין עותק של ההנחיות באפליקציה.
+// כתיבה: עריכה נשמרת מיד בתור בענן (cgh_rule_queue), ו-tools/rule-queue.mjs מכניס אותה לריפו כל 10 דקות.
+{
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const REPO = 'Anat1969/Claude-GH';
+const API = `https://api.github.com/repos/${REPO}`;
+const RAW = (sha, p) => `https://raw.githubusercontent.com/${REPO}/${sha}/${p}`;
+const SB = 'https://ktqmwpbzcnzkhjskqisy.supabase.co';
+const SBK = 'sb_publishable_IkreG7naPa1h-d4kGp1gpA_sLU4tg5q';
+const SBH = { apikey: SBK, Authorization: `Bearer ${SBK}`, 'Content-Type': 'application/json' };
+const RULE_FILES = { 'rules/language.md': 'שפה וטון', 'rules/narrative.md': 'נרטיב ותוכן', 'rules/schemas.md': 'סכמות', 'rules/ux.md': 'חוויית משתמש', 'rules/design.md': 'עיצוב' };
+const FALLBACK = ['CLAUDE.md', ...Object.keys(RULE_FILES), ...SK.filter((s) => s.id !== 'anat-standards').map((s) => `.claude/skills/${s.id}/SKILL.md`), 'account-skill/anat-standards/SKILL.md'];
+const ic = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inl = (s) => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  .replace(/==(.+?)==/g, '<mark>$1</mark>')
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+const md = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
+const ago = (d) => {
+  const m = Math.round((Date.now() - new Date(d)) / 60000);
+  if (m < 1) return 'עכשיו'; if (m < 60) return `לפני ${m} דק'`;
+  const h = Math.round(m / 60); if (h < 24) return `לפני ${h} שע'`;
+  return `לפני ${Math.round(h / 24)} ימים`;
+};
+const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
+
+/* ---------- markdown parsing: every line keeps its raw text, so an edit can find it in the file ---------- */
+function parseMd(txt) {
+  const out = { front: {}, title: '', sections: [] };
+  let lines = txt.replace(/\r/g, '').split('\n');
+  if (lines[0] === '---') {
+    const end = lines.indexOf('---', 1);
+    lines.slice(1, end).forEach((l) => { const m = l.match(/^(\w+):\s*(.*)$/); if (m) out.front[m[1]] = m[2].replace(/^"|"$/g, ''); });
+    lines = lines.slice(end + 1);
+  }
+  let cur = { h: 'פתיח', level: 2, items: [] }; out.sections.push(cur);
+  let code = false, table = null;
+  for (const raw of lines) {
+    if (/^\s*```/.test(raw)) { code = !code; continue; }
+    if (code) continue;
+    if (/^\s*\|/.test(raw)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(raw)) continue;
+      const cells = raw.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      if (!table) { table = { kind: 't', rows: [] }; cur.items.push(table); }
+      table.rows.push(cells); continue;
+    }
+    table = null;
+    let m;
+    if ((m = raw.match(/^(#{1,4})\s+(.*)$/))) {
+      const lv = m[1].length;
+      if (lv === 1) { out.title = m[2]; continue; }
+      if (lv === 2) { cur = { h: m[2].trim(), level: 2, items: [] }; out.sections.push(cur); continue; }
+      cur.items.push({ kind: 'h', text: m[2].trim(), raw }); continue;
+    }
+    if ((m = raw.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/))) {
+      const depth = Math.min(2, Math.floor(m[1].length / 2));
+      cur.items.push({ kind: /\d/.test(m[2]) ? 'n' : 'b', n: m[2], text: m[3], raw, depth }); continue;
+    }
+    if (raw.trim() && !/^\s*>/.test(raw) && !/^---+$/.test(raw.trim())) cur.items.push({ kind: 'p', text: raw.trim(), raw, depth: 0 });
+    else if (/^\s*>/.test(raw)) cur.items.push({ kind: 'p', text: raw.replace(/^\s*>\s?/, ''), raw, depth: 0 });
+  }
+  out.sections = out.sections.filter((s) => s.items.length || s.h !== 'פתיח');
+  return out;
+}
+
+/* ---------- state ---------- */
+let S = { sha: null, commits: [], files: {}, docs: {}, queue: [], fresh: false, at: null };
+let route = 'cover', curDoc = null, curSkill = SK[0].id, skView = 'deck', rq = '';
+
+function build() {
+  S.docs = {};
+  for (const [p, t] of Object.entries(S.files)) S.docs[p] = parseMd(t);
+}
+const claude = () => S.docs['CLAUDE.md'];
+function skillsLive() {
+  const list = Object.keys(S.docs).filter((p) => /SKILL\.md$/.test(p)).map((p) => {
+    const d = S.docs[p]; const id = p.split('/').slice(-2, -1)[0];
+    return { id, path: p, doc: d, cur: SKI[id] };
+  });
+  const order = SK.map((s) => s.id);
+  const seen = new Set();
+  return list.sort((a, b) => (a.path.startsWith('.claude') ? -1 : 1) - (b.path.startsWith('.claude') ? -1 : 1))
+    .filter((k) => (seen.has(k.id) ? false : seen.add(k.id))).sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+}
+
+/* all editable sections, CLAUDE.md first, then shared rules */
+function allSections() {
+  const out = [];
+  const c = claude();
+  if (c) c.sections.forEach((s, i) => {
+    const m = s.h.match(/^(\d+[אבג]?)\.\s*(.*)$/);
+    const n = m ? m[1] : (s.h.startsWith('יומן') ? 'יומן' : s.h.startsWith('למדנו') ? 'למדנו' : '');
+    const title = m ? m[2].replace(/\s*\(.*\)\s*$/, '') : s.h;
+    const cur = RULES.find((r) => r.n === n);
+    out.push({ key: `c${i}`, file: 'CLAUDE.md', grp: 'CLAUDE.md', n, title: cur ? cur.t : title, h: s.h, ins: cur ? cur.i : firstLine(s), items: s.items });
+  });
+  for (const [p, name] of Object.entries(RULE_FILES)) {
+    const d = S.docs[p]; if (!d) continue;
+    d.sections.forEach((s, i) => out.push({ key: `${p.split('/')[1].replace('.md', '')}${i}`, file: p, grp: `כללים משותפים: ${name}`, n: '', title: s.h === 'פתיח' ? name : s.h.replace(/\s*\(.*\)\s*$/, ''), h: s.h === 'פתיח' ? '' : s.h, ins: firstLine(s), items: s.items }));
+  }
+  return out;
+}
+function firstLine(s) {
+  const it = s.items.find((x) => x.text);
+  if (!it) return '';
+  const b = it.text.match(/\*\*(.+?)\*\*/);
+  const t = (b ? b[1] : it.text).replace(/\*\*|==|`/g, '');
+  return t.length > 70 ? t.slice(0, 68) + '…' : t;
+}
+const pendingFor = (file, h) => S.queue.filter((q) => q.status === 'pending' && q.file === file && (q.kind !== 'add' || (q.section || '') === (h || '')));
+
+/* ---------- loading ---------- */
+function setPulse(t, ok = true) { $('#pulseT').textContent = t; $('#pulse').classList.toggle('off', !ok); }
+async function loadSource() {
+  let paths = FALLBACK, sha = 'main', commits = [];
+  try {
+    const r = await fetch(`${API}/commits?per_page=12`);
+    if (!r.ok) throw new Error(r.status);
+    commits = await r.json(); sha = commits[0].sha;
+    const t = await (await fetch(`${API}/git/trees/${sha}?recursive=1`)).json();
+    const ok = /^(CLAUDE\.md|rules\/(language|narrative|schemas|ux|design)\.md|\.claude\/skills\/[a-z0-9-]+\/SKILL\.md|account-skill\/[a-z0-9-]+\/SKILL\.md)$/;
+    paths = t.tree.map((x) => x.path).filter((p) => ok.test(p));
+  } catch (e) { /* GitHub API limit: read main through raw */ }
+  const files = {};
+  await Promise.all(paths.map(async (p) => {
+    try { const r = await fetch(RAW(sha, p)); if (r.ok) files[p] = await r.text(); } catch (e) { /* skip */ }
+  }));
+  if (!files['CLAUDE.md']) throw new Error('no source');
+  S = { ...S, sha, commits, files, fresh: true, at: new Date().toISOString() };
+  try { localStorage.setItem('cgh-src', JSON.stringify({ sha, commits, files, at: S.at })); } catch (e) { /* full */ }
+}
+async function loadQueue() {
+  try {
+    const r = await fetch(`${SB}/rest/v1/cgh_rule_queue?select=*&order=id.desc&limit=40`, { headers: SBH });
+    if (r.ok) S.queue = await r.json();
+  } catch (e) { /* offline */ }
+}
+async function refresh(quiet) {
+  setPulse('קורא מהמקור…');
+  try {
+    await Promise.all([loadSource(), loadQueue()]);
+    build(); render();
+    setPulse(`חי · ${S.commits[0] ? ago(S.commits[0].commit.committer.date) : 'main'}`);
+    if (!quiet) toast('נקרא מחדש מ-Claude-GH');
+  } catch (e) {
+    setPulse('המקור לא זמין, מוצג עותק אחרון', false);
+  }
+}
+
+/* ---------- writing: the queue ---------- */
+async function submit(kind, file, section, oldText, newText) {
+  const r = await fetch(`${SB}/rest/v1/rpc/cgh_submit`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_kind: kind, p_file: file, p_section: section || null, p_old: oldText || null, p_new: newText || null }) });
+  if (!r.ok) { let m = 'השמירה נכשלה'; try { m = (await r.json()).message || m; } catch (e) { /* */ } throw new Error(m); }
+  const menu = $('ai-menu'); if (menu) menu.status = 'נשמר';
+  await loadQueue(); render();
+  toast('נשמר בענן. ייכנס ל-Claude-GH תוך כ-10 דקות');
+}
+async function cancel(id) {
+  await fetch(`${SB}/rest/v1/rpc/cgh_cancel`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: id }) });
+  await loadQueue(); render(); toast('השינוי בוטל');
+}
+
+/* voice: record and transcribe into the field (he-IL) */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function micBtn() { return SR ? `<button class="btn mic" type="button" data-mic aria-pressed="false" aria-label="הקלטה ותמלול">${ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')}</button>` : ''; }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mic]'); if (!b) return;
+  const ta = b.closest('.ed,.addbox').querySelector('textarea');
+  if (b._rec) { b._rec.stop(); return; }
+  const rec = new SR(); rec.lang = 'he-IL'; rec.interimResults = false;
+  rec.onresult = (ev) => { ta.value = (ta.value ? ta.value + ' ' : '') + ev.results[0][0].transcript; ta.focus(); };
+  rec.onend = () => { b._rec = null; b.setAttribute('aria-pressed', 'false'); };
+  rec.onerror = () => toast('ההקלטה לא זמינה בדפדפן הזה');
+  b._rec = rec; b.setAttribute('aria-pressed', 'true'); rec.start();
+});
+
+/* items renderer: click on a line to edit it */
+function itemsHtml(items, file, h) {
+  const pend = pendingFor(file, h);
+  const rows = items.map((it, i) => {
+    if (it.kind === 't') return `<div class="it t"><table>${it.rows.map((r) => `<tr>${r.map((c) => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    if (it.kind === 'h') return `<div class="it h"><span class="tx">${inl(it.text)}</span></div>`;
+    const q = pend.find((x) => x.kind !== 'add' && x.old_text && x.old_text.trimEnd() === it.raw.trimEnd());
+    const body = q ? `<s>${inl(it.text)}</s>${q.kind === 'edit' ? `<br>${inl(q.new_text)}` : ''}<span class="tag">${q.kind === 'delete' ? 'ממתין למחיקה' : 'ממתין'}</span> <button class="lnk" data-cancel="${q.id}">ביטול</button>` : inl(it.text);
+    return `<div class="it ${it.kind} d${it.depth || 0}${q ? ' pend' : ''}" data-i="${i}" ${q ? '' : 'tabindex="0" title="לחיצה לעריכה"'}><span class="tx" data-n="${esc(it.n || '')} ">${body}</span></div>`;
+  }).join('');
+  const adds = pend.filter((x) => x.kind === 'add').map((x) => `<div class="it b pend"><span class="tx">${inl(x.new_text)}<span class="tag">ממתין</span> <button class="lnk" data-cancel="${x.id}">ביטול</button></span></div>`).join('');
+  return `<div class="items" data-file="${esc(file)}" data-h="${esc(h || '')}">${rows}${adds}</div>
+  <div class="addbox"><span class="lbl">כלל חדש בסעיף הזה</span><textarea data-add placeholder="שורה אחת בציווי. התאריך מתווסף לבד."></textarea><div class="row" style="display:flex;gap:8px">${micBtn()}<button class="btn pri" data-addgo>הוספה</button></div></div>`;
+}
+function bindItems(root, getItems) {
+  root.querySelectorAll('.items').forEach((box) => {
+    const file = box.dataset.file, h = box.dataset.h, items = getItems(file, h);
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('a,button,textarea')) return;
+      const el = e.target.closest('.it[data-i]'); if (!el || el.classList.contains('pend') || el.querySelector('.ed')) return;
+      const it = items[+el.dataset.i]; if (!it || !it.raw) return;
+      const prev = el.innerHTML;
+      el.innerHTML = `<div class="ed"><textarea>${esc(it.text)}</textarea><div class="row">${micBtn()}<button class="btn pri" data-save>שמירה</button><button class="btn" data-x>ביטול</button><button class="btn" data-del style="color:var(--bad)">מחיקת הכלל</button></div></div>`;
+      const ta = el.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+      el.querySelector('[data-x]').onclick = (ev) => { ev.stopPropagation(); el.innerHTML = prev; };
+      el.querySelector('[data-save]').onclick = async (ev) => {
+        ev.stopPropagation(); const v = ta.value.replace(/\s*\n\s*/g, ' ').trim();
+        if (!v || v === it.text) { el.innerHTML = prev; return; }
+        try { await submit('edit', file, h, it.raw, v); } catch (er) { toast(er.message); }
+      };
+      el.querySelector('[data-del]').onclick = async (ev) => {
+        ev.stopPropagation();
+        if (el.querySelector('[data-del]').dataset.sure !== '1') { el.querySelector('[data-del]').dataset.sure = '1'; el.querySelector('[data-del]').textContent = 'לאשר מחיקה?'; return; }
+        try { await submit('delete', file, h, it.raw, null); } catch (er) { toast(er.message); }
+      };
+      ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); el.querySelector('[data-save]').click(); } if (ev.key === 'Escape') el.innerHTML = prev; };
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.it[data-i]')) e.target.click(); });
+    const add = box.nextElementSibling;
+    add.querySelector('[data-addgo]').onclick = async () => {
+      const ta = add.querySelector('textarea'); const v = ta.value.replace(/\s*\n\s*/g, ' ').trim();
+      if (!v) { ta.focus(); return; }
+      try { await submit('add', file, h, null, v); ta.value = ''; } catch (er) { toast(er.message); }
+    };
+  });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-cancel]'); if (b) { e.stopPropagation(); cancel(+b.dataset.cancel); } });
+
+/* ---------- views ---------- */
+const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'legend'];
+function onHash() {
+  let h = location.hash.slice(1) || 'cover';
+  if (h.startsWith('skill-')) { curSkill = h.slice(6); skView = 'deck'; h = 'skills'; }
+  if (h.startsWith('rule-')) { curDoc = h.slice(5); h = 'rules'; }
+  if (h === 'queue') { h = 'open'; setTimeout(() => $('#queue').scrollIntoView({ behavior: 'smooth' }), 50); }
+  if (!VIEWS.includes(h)) h = 'cover';
+  route = h;
+  $$('section.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + h));
+  $$('.nav a').forEach((a) => (a.getAttribute('href') === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  render(); if (!location.hash.includes('queue')) window.scrollTo(0, 0);
+}
+addEventListener('hashchange', onHash);
+
+function render() {
+  if (!S.docs['CLAUDE.md']) return;
+  if (route === 'cover') drawArt();
+  if (route === 'open') renderOpen();
+  if (route === 'rules') renderRules();
+  if (route === 'skills') renderSkills();
+  if (route === 'legend') renderLegend();
+  $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
+}
+
+function drawArt() {
+  const el = $('#art'); if (!el) return;
+  const W = 600, C = 300, sk = skillsLive();
+  let s = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / 10, x = C + 92 * Math.cos(a), y = C + 92 * Math.sin(a);
+    s += `<line x1="${C}" y1="${C}" x2="${x}" y2="${y}" stroke="#e6e5e0"/><circle cx="${x}" cy="${y}" r="5" fill="#1c1c1a"/><text x="${C + 114 * Math.cos(a)}" y="${C + 114 * Math.sin(a) + 4}" text-anchor="middle" font-family="Chivo" font-size="12" fill="#8b8a85">${i + 1}</text>`;
+  }
+  s += `<circle cx="${C}" cy="${C}" r="92" fill="none" stroke="#e6e5e0"/><circle cx="${C}" cy="${C}" r="232" fill="none" stroke="#e6e5e0" stroke-dasharray="2 5"/>`;
+  sk.forEach((k, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / sk.length, x = C + 232 * Math.cos(a), y = C + 232 * Math.sin(a);
+    const col = FAM[k.cur ? k.cur.fam : 'tools'].c;
+    const st = (MAT[k.id] || [i % 10])[0] % 10, pr = -Math.PI / 2 + st * 2 * Math.PI / 10;
+    const lines = S.files[k.path] ? S.files[k.path].split('\n').length : 40;
+    s += `<path class="ray" style="animation-delay:${i * 70}ms" d="M${C + 92 * Math.cos(pr)} ${C + 92 * Math.sin(pr)} Q${C} ${C} ${x} ${y}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.4"/>`;
+    s += `<g class="node" data-id="${k.id}" tabindex="0" role="button" aria-label="${esc(k.cur ? k.cur.he : k.id)}"><circle class="c" cx="${x}" cy="${y}" r="${7 + Math.min(8, Math.sqrt(lines) / 2.6)}" fill="${col}"/><title>${esc(k.cur ? k.cur.he : k.id)}</title></g>`;
+  });
+  s += `<rect x="${C - 52}" y="${C - 20}" width="104" height="40" fill="#33332f"/><text x="${C}" y="${C + 5}" text-anchor="middle" font-family="IBM Plex Mono" font-size="14" fill="#fff">CLAUDE.md</text><text id="tip" x="${C}" y="${C + 60}" text-anchor="middle" font-family="IBM Plex Sans Hebrew" font-size="15" fill="#1c1c1a"></text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${W}" role="img" style="direction:ltr;background:#fff">${s}</svg><style>#art .node{cursor:pointer}#art .ray{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.6s ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){#art .ray{animation:none;stroke-dashoffset:0}}</style>`;
+  el.querySelectorAll('.node').forEach((g) => {
+    const k = sk.find((x) => x.id === g.dataset.id), name = k.cur ? k.cur.he : k.id;
+    g.addEventListener('mouseenter', () => { el.querySelector('#tip').textContent = name; });
+    g.addEventListener('mouseleave', () => { el.querySelector('#tip').textContent = ''; });
+    const go = () => { location.hash = 'skill-' + k.id; };
+    g.addEventListener('click', go); g.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  });
+}
+
+function renderOpen() {
+  const c = claude(), secs = allSections(), sk = skillsLive();
+  const numbered = c.sections.filter((s) => /^\d/.test(s.h)).length;
+  const log = (c.sections.find((s) => s.h.startsWith('יומן')) || { items: [] }).items.filter((x) => x.kind === 'b' && !x.depth).length;
+  const rulesN = secs.reduce((a, s) => a + s.items.filter((x) => x.kind === 'b' || x.kind === 'n').length, 0);
+  const pend = S.queue.filter((q) => q.status === 'pending').length;
+  $('#openTitle').textContent = `${rulesN.toLocaleString('he')} כללים, מסך אחד, חי`;
+  $('#steps').innerHTML = [
+    [numbered, 'סעיפים ב-CLAUDE.md', `ועוד ${Object.keys(RULE_FILES).length} קובצי כללים משותפים, שכל שיחה טוענת.`],
+    [log, 'תיקונים ביומן', 'כל תיקון הוא הערה שלך שהפכה לכלל. כלל שנשבר פעמיים הופך לבדיקה.'],
+    [sk.length, 'סקילים', pend ? `${pend} שינויים שלך ממתינים לכניסה לריפו.` : 'כל סקיל מופעל לבד לפי סוג המשימה. לכל אחד מצגת.']
+  ].map(([n, l, d]) => `<div class="step"><span class="big">${n}</span><span class="ins">${l}</span><p>${d}</p></div>`).join('');
+  $('#feed').innerHTML = S.commits.length ? S.commits.slice(0, 10).map((x) => `<a href="${esc(x.html_url)}" target="_blank" rel="noopener"><span class="ago">${ago(x.commit.committer.date)}</span><span>${esc(x.commit.message.split('\n')[0])}</span></a>`).join('') : '<p class="note">הרשימה לא זמינה כרגע (מגבלת קריאות של GitHub). התוכן עצמו נקרא מהמקור.</p>';
+  const lbl = { pending: 'ממתין', applied: 'נכנס לריפו', failed: 'לא נכנס', canceled: 'בוטל' };
+  const kind = { add: 'הוספה', edit: 'שינוי', delete: 'מחיקה' };
+  $('#queue').innerHTML = S.queue.length ? S.queue.slice(0, 12).map((q) => `<div class="qrow"><span class="st ${q.status}">${lbl[q.status]}</span><span>${kind[q.kind]}: ${inl((q.new_text || q.old_text || '').replace(/^\s*[-*]\s+/, '').slice(0, 140))}<span class="src">${esc(q.file)}${q.section ? ' · ' + esc(q.section.slice(0, 40)) : ''} · ${ago(q.created_at)}${q.result && q.status === 'failed' ? ' · ' + esc(q.result) : ''}</span></span>${q.status === 'pending' ? `<button class="lnk" data-cancel="${q.id}">ביטול</button>` : q.sha ? `<a class="lnk" href="https://github.com/${REPO}/commit/${esc(q.sha)}" target="_blank" rel="noopener">בריפו</a>` : '<span></span>'}</div>`).join('') : '<div class="empty">עוד לא שינית כלל מכאן. בדף "הכללים", לחיצה על כל כלל פותחת אותו לעריכה.</div>';
+  $('#pmap').innerHTML = [
+    ['#anatomy', 'הממשק', 'שכל', 'מסך דוגמה עם 19 נעצים, ורשימת בדיקה למסך שלך.'],
+    ['#rules', 'הכללים', 'שכל', 'כל CLAUDE.md והכללים המשותפים, לקריאה ולעריכה.'],
+    ['#skills', 'הסקילים', 'שכל', `${sk.length} מצגות, והמקור החי של כל סקיל.`],
+    ['#legend', 'מקרא ומקורות', 'אמון', 'מה אומר כל צבע וכל סימן, ומאיפה זה נקרא.']
+  ].map(([h, t, w, d]) => `<a href="${h}"><span class="pw">פונה אל ${w}</span><h3>${t}</h3><p class="src" style="font-size:15px;color:var(--ink2)">${d}</p></a>`).join('');
+}
+
+function renderRules() {
+  const secs = allSections();
+  const q = rq.trim();
+  const match = (s) => !q || (s.title + ' ' + s.h + ' ' + s.items.map((x) => x.text || '').join(' ')).includes(q);
+  const L = secs.filter(match);
+  if (!curDoc || !secs.find((s) => s.key === curDoc)) curDoc = (L[0] || secs[0]).key;
+  const groups = [...new Set(L.map((s) => s.grp))];
+  $('#rulesTitle').textContent = `${secs.length} סעיפים, מהמקור`;
+  $('#rlist').innerHTML = L.length ? groups.map((g) => `<div class="srcgrp"><span class="lbl">${esc(g)}</span>${L.filter((s) => s.grp === g).map((s) => {
+    const p = pendingFor(s.file, s.h).length;
+    return `<button class="rrow" data-k="${s.key}" aria-pressed="${s.key === curDoc}"><span class="rn">${esc(s.n)}</span><span>${esc(s.title)}</span><span>${p ? `<span class="pend">${p}</span>` : `<span class="cnt">${s.items.filter((x) => x.kind === 'b' || x.kind === 'n').length}</span>`}</span></button>`;
+  }).join('')}</div>`).join('') : `<div class="empty">אין סעיף עם "${esc(q)}".<br>נסי מילה אחרת.</div>`;
+  const s = secs.find((x) => x.key === curDoc);
+  $('#rdoc').innerHTML = `<div class="doc"><span class="lbl">${esc(s.grp)}${s.n ? ' · סעיף ' + esc(s.n) : ''}</span><h2>${esc(s.title)}</h2>${s.ins ? `<p class="ins"><mark>${esc(s.ins)}</mark></p>` : ''}<p class="note">לחיצה על שורה פותחת אותה לעריכה. Enter שומר, Esc מבטל.</p>${itemsHtml(s.items, s.file, s.h)}<span class="src">המקור: ${esc(s.file)}${s.h ? ', "' + esc(s.h) + '"' : ''}, גרסה ${String(S.sha).slice(0, 7)}.</span></div>`;
+  bindItems($('#rdoc'), () => s.items);
+}
+$('#rlist').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; curDoc = b.dataset.k; history.replaceState(null, '', '#rule-' + curDoc); renderRules(); if (innerWidth < 900) $('#rdoc').scrollIntoView({ behavior: 'smooth' }); });
+$('#rq').addEventListener('input', (e) => { rq = e.target.value; renderRules(); });
+$('#rqx').addEventListener('click', () => { rq = ''; $('#rq').value = ''; renderRules(); });
+
+function liveSkill(k) {
+  const d = k.doc, cur = k.cur;
+  const desc = (d.front.description || '').replace(/^"|"$/g, '');
+  const trig = desc.split(/להפעיל|Use when|Triggers? on/i)[1];
+  const heads = d.sections.filter((s) => s.h !== 'פתיח').map((s) => s.h.replace(/^\d+[אב]?\.\s*/, '').replace(/\s*\(.*\)\s*$/, '').replace(/\s+[-—:].*$/, ''));
+  return {
+    he: cur ? cur.he : (d.title || k.id), fam: cur ? cur.fam : 'tools',
+    one: cur ? cur.one : desc.split(/[.:]/)[0], what: cur ? cur.what : desc,
+    when: cur ? cur.when : (trig ? trig.split(/,| או /).map((x) => x.trim()).filter((x) => x.length > 2).slice(0, 8) : []),
+    not: cur ? cur.not : '', steps: heads, out: cur ? cur.out : [], lim: cur ? cur.lim : [], links: cur ? cur.links : []
+  };
+}
+function renderSkills() {
+  $$('[data-sv]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sv === skView));
+  const sk = skillsLive();
+  $('#skTitle').textContent = `${sk.length} סקילים, מצגת לכל אחד`;
+  if (!sk.find((x) => x.id === curSkill)) curSkill = sk[0].id;
+  $('#sklist').innerHTML = Object.entries(FAM).map(([f, F]) => {
+    const mine = sk.filter((k) => (k.cur ? k.cur.fam : 'tools') === f);
+    return mine.length ? `<div class="fam"><span class="lbl" style="color:${F.c}">${ic(F.ic)}${F.he}</span><div class="sk">${mine.map((k) => `<button data-s="${k.id}" aria-pressed="${k.id === curSkill && skView === 'deck'}"><span>${esc(k.cur ? k.cur.he : k.id)}${k.cur ? '' : ' <span class="tag">חדש</span>'}</span><span class="lat">${k.id}</span></button>`).join('')}</div></div>` : '';
+  }).join('');
+  skView === 'map' ? renderMap(sk) : renderDeck(sk.find((x) => x.id === curSkill));
+}
+function renderDeck(k) {
+  const s = liveSkill(k), F = FAM[s.fam], file = S.files[k.path] || '';
+  const sl = [
+    ['מה הוא', `<p class="one">${esc(s.one)}</p><p style="font-size:19px">${esc(s.what)}</p><span class="src">${file.split('\n').length} שורות בקובץ החי</span><div class="glance"><div><span class="lbl">מופעל כש</span><span class="n">${s.when.length}</span><span>${esc(s.when[0] || 'לפי התיאור')}</span></div><div><span class="lbl">סעיפים בסקיל</span><span class="n">${s.steps.length}</span><span>מתחיל ב: ${esc(s.steps[0] || '')}</span></div><div><span class="lbl">יוצא</span><span class="n">${s.out.length || '–'}</span><span>${esc(s.out[0] || 'ראו את המקור החי')}</span></div></div>`],
+    ['מתי הוא מופעל', `<p class="ins" style="font-size:19px">מופעל לבד כש:</p><div class="trig">${s.when.map((w) => `<span>${esc(w)}</span>`).join('')}</div>${s.not ? `<p class="pb" style="padding:10px 14px">${esc(s.not)}</p>` : ''}`],
+    ['איך הוא בנוי, מהמקור החי', `<div class="flow">${s.steps.slice(0, 9).map((x) => `<div>${esc(x)}</div>`).join('')}</div>${s.steps.length > 9 ? `<p class="note">ועוד ${s.steps.length - 9} סעיפים במקור החי, מתחת למצגת.</p>` : ''}`]
+  ];
+  if (s.out.length) sl.push(['מה יוצא ממנו', `<ol class="lst">${s.out.map((x) => `<li class="ps" style="padding:8px 12px;list-style-position:inside">${esc(x)}</li>`).join('')}</ol>`]);
+  if (s.lim.length || s.links.length) sl.push(['גבולות וקשרים', `<ol class="lst">${s.lim.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>${s.links.length ? `<span class="lbl">עובד יחד עם</span><div class="links">${s.links.filter((l) => SKI[l]).map((l) => `<button class="chip" data-s="${l}">${esc(SKI[l].he)}</button>`).join('')}</div>` : ''}`]);
+  const secs = k.doc.sections;
+  $('#skmain').innerHTML = `<div class="deck"><div class="deck-top" style="background:${F.c}">${ic(F.ic)}<div style="flex:1"><span class="lat">${F.he} · ${k.id}</span><h2>${esc(s.he)}</h2></div></div><div class="slides" id="slides" tabindex="0" aria-label="שקפים">${sl.map(([t, h], i) => `<div class="slide"><span class="k">${i + 1} · ${t}</span>${h}</div>`).join('')}</div><div class="deck-foot"><button class="btn" id="prev">הקודם</button><div class="dots" id="dots">${sl.map((_, i) => `<button aria-label="שקף ${i + 1}" data-i="${i}"></button>`).join('')}</div><span class="n" id="pos"></span><span class="src">${esc(s.he)}</span><button class="btn" id="next">הבא</button></div></div>
+  <div class="livepanel"><h2>המקור החי</h2><p class="note">${esc(k.path)}, גרסה ${String(S.sha).slice(0, 7)}. לחיצה על שורה פותחת אותה לעריכה.${k.cur ? ' המצגת למעלה היא תקציר מ-04.12.2026, והמקור כאן גובר.' : ''}</p>
+  ${secs.map((sec, i) => `<details class="sec" data-sec="${i}"><summary><span>${esc(sec.h)}</span><span class="cnt">${sec.items.filter((x) => x.kind === 'b' || x.kind === 'n').length}${pendingFor(k.path, sec.h === 'פתיח' ? '' : sec.h).length ? ' · ממתין' : ''}</span></summary><div class="inner">${itemsHtml(sec.items, k.path, sec.h === 'פתיח' ? '' : sec.h)}</div></details>`).join('')}</div>`;
+  bindItems($('#skmain'), (f, h) => (secs.find((x) => (x.h === 'פתיח' ? '' : x.h) === h) || { items: [] }).items);
+  const box = $('#slides'); let idx = 0, lock = 0;
+  const mark = () => { $$('#dots button').forEach((d, i) => d.setAttribute('aria-current', i === idx)); $('#pos').textContent = `${idx + 1}/${sl.length}`; };
+  const go = (i) => { idx = Math.max(0, Math.min(sl.length - 1, i)); lock = Date.now() + 700; box.children[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }); mark(); };
+  box.addEventListener('scroll', () => { if (Date.now() < lock) return; const i = Math.round(Math.abs(box.scrollLeft) / box.clientWidth); if (i !== idx) { idx = i; mark(); } }, { passive: true });
+  $('#prev').onclick = () => go(idx - 1); $('#next').onclick = () => go(idx + 1);
+  $('#dots').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) go(+b.dataset.i); };
+  box.onkeydown = (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx + 1); } if (e.key === 'ArrowRight') { e.preventDefault(); go(idx - 1); } };
+  mark();
+}
+function renderMap(sk) {
+  $('#skmain').innerHTML = `<div class="deck" style="padding:20px"><p class="ins" style="font-size:19px;margin-bottom:6px"><mark>הטוען פועל בכל שלב, השאר לפי סוג המשימה</mark></p><p class="src" style="margin-bottom:14px">עיגול: הסקיל מופעל בשלב הזה. לחיצה על שם פותחת את המצגת.</p><div class="scroll"><table class="matrix"><thead><tr><th>סקיל</th>${STAGES.map((s) => `<th>${s}</th>`).join('')}</tr></thead><tbody>${sk.map((k) => `<tr><td><button data-s="${k.id}">${esc(k.cur ? k.cur.he : k.id)}</button></td>${STAGES.map((_, i) => `<td>${(MAT[k.id] || []).includes(i) ? `<span class="dot" style="background:${FAM[k.cur ? k.cur.fam : 'tools'].c}"></span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="src" style="margin-top:12px">השלבים לפי מפת הניתוב בליבה (context/CORE.md). השיוך הוא הערכה מתוך תיאורי הסקילים. סקיל חדש מופיע בלי עיגולים עד שישויך.</p></div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b || route !== 'skills') return; curSkill = b.dataset.s; skView = 'deck'; history.replaceState(null, '', '#skill-' + curSkill); renderSkills(); if (innerWidth < 900) $('#skmain').scrollIntoView({ behavior: 'smooth' }); });
+$$('[data-sv]').forEach((b) => b.addEventListener('click', () => { skView = b.dataset.sv; renderSkills(); }));
+
+function renderLegend() {
+  $('#leg').innerHTML = [
+    ['צבעי משמעות', [['var(--bad)', 'בעיה'], ['var(--good)', 'פתרון, ונכנס לריפו'], ['var(--warn)', 'גבולי ברמזור'], ['var(--marker)', 'תובנה, ושינוי שממתין'], ['var(--sel)', 'נבחר, ופעולה ראשית']]],
+    ['משפחות הסקילים', Object.values(FAM).map((f) => [f.c, f.he])],
+    ['ארבע רמות ידע', [['var(--good)', 'עובדה, עם מקור'], ['var(--warn)', 'פרשנות'], ['var(--gray)', 'השערה, וכתוב איך בודקים'], ['transparent', 'דמיון: מסגרת מקווקוות']]]
+  ].map(([t, a]) => `<div class="box"><h3>${t}</h3>${a.map(([c, l]) => `<div class="lg"><span class="sw" style="background:${c};${c === 'transparent' ? 'border:2px dashed var(--gray)' : ''}"></span>${l}</div>`).join('')}</div>`).join('') +
+  `<div class="box"><h3>סימנים</h3><div class="lg"><i class="pin" style="position:static">7</i>נעץ: כלל שמסומן על מסך הדוגמה</div><div class="lg"><span class="tag" style="margin:0">ממתין</span>שינוי שנשמר בענן ועוד לא נכנס לריפו</div><div class="lg"><span class="pulse"><i></i></span>נקודה ירוקה בסרגל: נקרא עכשיו מהמקור</div></div>` +
+  `<div class="box" style="grid-column:1/-1"><h3>מקורות</h3><p>הכול נקרא בכל פתיחה מ-<a href="https://github.com/${REPO}" target="_blank" rel="noopener">github.com/${REPO}</a>: CLAUDE.md, rules/ ו-${skillsLive().length} קובצי SKILL.md. גרסה ${String(S.sha).slice(0, 7)}, נקראה ${S.at ? ago(S.at) : ''}.</p><p class="src">שורות התובנה, המצגות והנעצים הם תקציר שנכתב ב-04.12.2026. בכל סתירה, הקובץ במקור גובר, והכלל המאוחר בתאריך גובר על המוקדם.</p></div>`;
+}
+
+/* ---------- anatomy (static: the example screen) ---------- */
+let done = {}; try { done = JSON.parse(localStorage.getItem('cmd-check') || '{}'); } catch (e) { /* */ }
+const saveDone = () => { try { localStorage.setItem('cmd-check', JSON.stringify(done)); } catch (e) { /* */ } };
+const BARS = [['הרצל', 62, 'good'], ['רוטשילד', 44, 'good'], ['העצמאות', 31, 'warn'], ["שד' ירושלים", 18, 'bad']];
+$('#bars').innerHTML = BARS.map(([s, v, c]) => `<div class="brow"><span>${s}</span><span class="track"><span class="fill" style="width:${v}%;background:var(--${c})"></span><span style="position:absolute;inset-block:-3px;inset-inline-start:40%;border-inline-start:2px dashed var(--gray)"></span></span><span class="n">${v}%</span></div>`).join('');
+$$('#mock [data-pin]').forEach((el) => { const p = document.createElement('i'); p.className = 'pin'; p.textContent = el.dataset.pin; p.setAttribute('aria-hidden', 'true'); el.prepend(p); });
+function renderPins() {
+  $('#pins').innerHTML = PINS.map((p, i) => `<div class="pi-it ${done[i + 1] ? 'ok' : ''}" id="pi${i + 1}"><button aria-expanded="false" data-p="${i + 1}"><span class="nb">${i + 1}</span><span>${p[0]}</span>${ic('<path d="M6 9l6 6 6-6"/>')}</button><div class="pi-body"><p>${p[1]}</p><div class="test"><span class="lbl">מבחן בעין</span><p>${p[2]}</p></div><label class="chk"><input type="checkbox" data-c="${i + 1}" ${done[i + 1] ? 'checked' : ''}>קיים במסך שלי</label><span class="src">${p[3]}</span></div></div>`).join('');
+  const k = Object.values(done).filter(Boolean).length;
+  $('#ptxt').textContent = k + '/' + PINS.length; $('#pfill').style.width = (k / PINS.length * 100) + '%';
+}
+function openPin(n, scroll) {
+  $$('.pi-it').forEach((e) => { const o = e.id === 'pi' + n && !e.classList.contains('open'); e.classList.toggle('open', o); e.querySelector('button').setAttribute('aria-expanded', o); });
+  $$('#mock [data-pin]').forEach((e) => e.classList.toggle('hl', e.dataset.pin == n && $('#pi' + n).classList.contains('open')));
+  if (scroll) $('#pi' + n).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('#pins').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (b) openPin(b.dataset.p); });
+$('#pins').addEventListener('change', (e) => { const c = e.target.dataset.c; if (!c) return; done[c] = e.target.checked; saveDone(); renderPins(); openPin(c); });
+$('#mock').addEventListener('click', (e) => { const p = e.target.closest('.pin'); if (p) { e.stopPropagation(); openPin(p.textContent, true); } });
+renderPins();
+$$('[data-dev]').forEach((b) => b.addEventListener('click', () => { $$('[data-dev]').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#mock').classList.toggle('mob', b.dataset.dev === 'mob'); setTimeout(drawGrid, 320); }));
+function drawGrid() {
+  const m = $('#mock'), g = $('#gov'), w = m.clientWidth, h = m.clientHeight;
+  const L = (x, y, ww, hh) => `<i style="left:${x}px;top:${y}px;width:${ww}px;height:${hh}px"></i>`;
+  g.innerHTML = L(w / 3, 0, 1, h) + L(2 * w / 3, 0, 1, h) + L(0, h / 3, w, 1) + L(0, 2 * h / 3, w, 1) + `<i style="left:${w * 0.618}px;top:0;width:2px;height:${h}px;background:rgba(201,133,10,.8)"></i>`;
+}
+$('#gridBtn').addEventListener('click', function () { const on = this.getAttribute('aria-pressed') !== 'true'; this.setAttribute('aria-pressed', on); $('#gov').classList.toggle('on', on); drawGrid(); });
+new ResizeObserver(drawGrid).observe($('#mock'));
+
+/* ---------- logo menu ---------- */
+function setMenu() {
+  const menu = $('ai-menu'); if (!menu) return;
+  menu.items = [
+    { label: 'רענון מהמקור', onSelect: () => refresh() },
+    { label: 'השינויים שלי מהאפליקציה', onSelect: () => { location.hash = 'queue'; } },
+    { label: 'הצגה והסתרה של נעצים', onSelect: () => $('#mock').classList.toggle('hidepins') },
+    { label: 'איפוס רשימת הבדיקה', onSelect: () => { done = {}; saveDone(); renderPins(); toast('רשימת הבדיקה אופסה'); } }
+  ];
+}
+customElements.whenDefined('ai-menu').then(setMenu).catch(() => {});
+addEventListener('cover-open', (e) => { if (e.detail && String(e.detail.href || '').startsWith('#')) { e.preventDefault && e.preventDefault(); } });
+
+/* ---------- start: show the last copy at once, then read the source ---------- */
+try {
+  const c = JSON.parse(localStorage.getItem('cgh-src') || 'null');
+  if (c && c.files && c.files['CLAUDE.md']) { S = { ...S, ...c }; build(); setPulse(`עותק אחרון · ${ago(c.at)}`, false); }
+} catch (e) { /* */ }
+onHash();
+refresh(true);
+setInterval(() => { if (document.visibilityState === 'visible') refresh(true); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.at && Date.now() - new Date(S.at) > 60000) refresh(true); });
+}
