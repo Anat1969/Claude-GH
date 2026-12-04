@@ -12,6 +12,8 @@ import { execSync } from 'node:child_process';
 const SB = 'https://ktqmwpbzcnzkhjskqisy.supabase.co';
 const KEY = 'sb_publishable_IkreG7naPa1h-d4kGp1gpA_sLU4tg5q'; // מפתח ציבורי: קריאה ופונקציות במסד בלבד
 const DRY = process.argv.includes('--dry');
+// --no-push: מכניס לקבצים ולא מקמט, למצב שבו Claude מכניס מתוך שיחה דרך ענף ו-PR. מדפיס את המזהים.
+const NOPUSH = process.argv.includes('--no-push');
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
 const FILE_OK = /^(CLAUDE\.md|rules\/[a-z]+\.md|\.claude\/skills\/[a-z0-9-]+\/SKILL\.md|account-skill\/[a-z0-9-]+\/SKILL\.md)$/;
 const PREFIX = /^(\s*(?:[-*]|\d+\.)\s+)/;
@@ -109,6 +111,7 @@ if (!done.length) process.exit(0);
 if (DRY) { execSync('git checkout -- .'); console.log('dry: לא נכתב'); process.exit(0); }
 
 try { execSync('node tools/context-map.mjs instructions', { stdio: 'inherit' }); } catch { /* המפה תיבנה בפעם הבאה */ }
+if (NOPUSH) { console.log('IDS', JSON.stringify(done.map((d) => ({ id: d.row.id, msg: d.msg })))); process.exit(0); }
 execSync('git config user.name "rule-queue" && git config user.email "actions@users.noreply.github.com"');
 execSync('git add -A CLAUDE.md rules .claude/skills account-skill context');
 const msg = `כללים מהאפליקציה האפיון כממשק: ${done.length} שינויים\n\n${done.map((d) => `- ${d.msg}`).join('\n')}`;
