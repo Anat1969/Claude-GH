@@ -422,6 +422,17 @@ function renderOpen() {
   since.innerHTML = !SEEN ? 'זה הביקור הראשון במכשיר הזה. מהביקור הבא יסומן כאן כל כלל שנוסף או השתנה בינתיים, מכל שיחה.'
     : NEW.size ? `<mark>מאז הביקור הקודם (${ago(SEEN.at)}): ${NEW.size} שורות חדשות או ששונו</mark>${nsec.length ? `, ${nsec.length === 1 ? 'בסעיף אחד' : `ב-${nsec.length} סעיפים`}. <a href="#rule-${nsec[0].key}">לסעיף הראשון</a>` : ', בסקילים.'}`
     : `אין שינוי בהנחיות מאז הביקור הקודם (${ago(SEEN.at)}).`;
+  let al = $('#alerts'); if (!al) { al = document.createElement('div'); al.id = 'alerts'; al.className = 'alerts'; since.after(al); }
+  const fails = SCH.filter((x) => x.enabled && /נכשל/.test(x.last_status || '')), never = (GH || []).filter((w) => !w.last), red = (GH || []).filter((w) => w.last && w.last.conclusion && w.last.conclusion !== 'success' && w.last.conclusion !== 'skipped');
+  const ghName = (w) => (GH_HE[(w.path.split('/').pop() || '').replace(/\.ya?ml$/, '')] || w.name).split(':')[0];
+  const synced = SCH.reduce((m, x) => (x.updated_at > m ? x.updated_at : m), ''), stale = synced && Date.now() - new Date(synced) > 26 * 3600e3;
+  al.innerHTML = [
+    ...fails.map((x) => `<a class="alert" href="#sched"><b>משימה נכשלה:</b> ${esc(x.name)}. ${esc(x.last_status)}${x.last_run ? ', ' + ago(x.last_run) : ''}.</a>`),
+    ...red.map((w) => `<a class="alert" href="#sched"><b>משימה בריפו נכשלה:</b> ${esc(ghName(w))}, ${ago(w.last.created_at)}.</a>`),
+    ...(stale ? [`<a class="alert soft" href="#sched"><b>רשימת התזמונים לא התעדכנה</b> מאז ${ago(synced)}. משימת הסנכרון צריכה את החיבור Supabase (מוסיפים במסך המשימות ב-claude.ai).</a>`] : []),
+    ...never.map((w) => `<a class="alert soft" href="#sched"><b>עוד לא רצה:</b> ${esc(ghName(w))}. עד שתרוץ, מה שתלוי בה ממתין.</a>`)
+  ].join('');
+  if (!scLoaded) loadSched().then(() => route === 'open' && renderOpen());
   $('#steps').innerHTML = [
     [numbered, 'סעיפים ב-CLAUDE.md', `ועוד ${Object.keys(RULE_FILES).length} קובצי כללים משותפים, שכל שיחה טוענת.`],
     [log, 'תיקונים ביומן', 'כל תיקון הוא הערה שלך שהפכה לכלל. כלל שנשבר פעמיים הופך לבדיקה.'],
@@ -590,13 +601,40 @@ function inCard(x) {
     ${r.typography || r.composition ? `<p class="src">${r.typography ? 'טיפוגרפיה: ' + esc(r.typography) + '. ' : ''}${r.composition ? 'קומפוזיציה: ' + esc(r.composition) : ''}</p>` : ''}
     <ol class="ideas">${ideas}</ol>
     ${r.nosearch ? '<p class="warn">בלי חיפוש חי: הדוגמאות מהזיכרון של המודל, ויש לאמת אותן לפני שמאמצים.</p>' : ''}
-    <p class="src">${(r.sources || []).slice(0, 5).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(' · ')}${r.engine ? ` · זוקק ב-${r.engine === 'gemini' ? 'Gemini' : 'Claude'}` : ''} <button class="lnk" data-inhide="${x.id}">הסרה</button></p></div></article>`;
+    <p class="src">${(r.sources || []).slice(0, 5).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(' · ')}${r.engine ? ` · זוקק ב-${r.engine === 'gemini' ? 'Gemini' : 'Claude'}` : ''} <button class="lnk" data-incmp="${x.id}" aria-pressed="${inCmp.includes(x.id)}">${inCmp.includes(x.id) ? 'בהשוואה' : 'להשוואה'}</button> <button class="lnk" data-inhide="${x.id}">הסרה</button></p></div></article>`;
+}
+/* השוואה בין שתי השראות: מחושבת בקוד, בלי מודל. דומה = כללים עם מילים משותפות וצבעים קרובים. שונה = כל השאר */
+let inCmp = [];
+const rgb = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const near = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 60; };
+function cmpHtml() {
+  const [a, b] = inCmp.map((id) => INS.find((x) => x.id === id)).filter((x) => x && x.status === 'done');
+  if (!a) return '';
+  const nm = (x) => (x.kind === 'search' ? x.input.slice(0, 40) : host(x.input));
+  if (!b) return `<div class="incmp"><span class="lbl">השוואה</span><p>נבחר: <b>${esc(nm(a))}</b>. בחרי השראה שנייה ב"להשוואה", ויוצג מה דומה ומה שונה. <button class="lnk" data-incmpx>ביטול</button></p></div>`;
+  const ia = a.result.ideas || [], ib = b.result.ideas || [], pairs = [], usedB = new Set();
+  ia.forEach((d, i) => { let best = -1, sc = 0; const w = words(d.rule + ' ' + d.idea);
+    ib.forEach((e, j) => { if (usedB.has(j)) return; const v = words(e.rule + ' ' + e.idea); let n = 0; w.forEach((t) => v.has(t) && n++); const jac = n / (w.size + v.size - n || 1); if (jac > sc) { sc = jac; best = j; } });
+    if (sc >= 0.18) { usedB.add(best); pairs.push([i, best]); } });
+  const onlyA = ia.filter((_, i) => !pairs.some((p) => p[0] === i)), onlyB = ib.filter((_, j) => !usedB.has(j));
+  const hex = (x) => (x.result.palette || []).filter((c) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c));
+  const pa = hex(a), pb = hex(b), shared = pa.filter((c) => pb.some((d) => near(c, d)));
+  const sw = (l) => l.map((c) => `<span class="sw" style="background:${c}" title="${c}"></span>`).join('');
+  const li = (l) => (l.length ? `<ul>${l.map((d) => `<li>${esc(d.rule || d.idea)}</li>`).join('')}</ul>` : '<p class="src">אין</p>');
+  const total = ia.length + ib.length, same = pairs.length * 2;
+  return `<div class="incmp"><span class="lbl">השוואה · מחושבת מהכללים ומהצבעים, בלי מודל</span>
+    <h3 class="ins"><mark>${pairs.length ? `${pairs.length === 1 ? 'רעיון אחד חוזר' : pairs.length + ' רעיונות חוזרים'} בשני המקורות` : 'שני המקורות לא חופפים: כל אחד מביא רעיונות אחרים'}</mark></h3>
+    <p class="src">${same} מתוך ${total} הכללים דומים. רעיון שחוזר בשני מקורות שלא קשורים הוא מועמד חזק יותר לאימוץ. זו הערכה לפי מילים משותפות, ולא שיפוט של תוכן.</p>
+    <div class="cmpgrid"><div><span class="lbl">מה דומה</span>${pairs.length ? `<ul>${pairs.map(([i, j]) => `<li>${esc(ia[i].rule)}<span class="why">ובמקור השני: ${esc(ib[j].rule)}</span></li>`).join('')}</ul>` : '<p class="src">אין כלל דומה</p>'}${shared.length ? `<div class="pal">${sw(shared)}</div><p class="src">צבעים קרובים בשני המקורות</p>` : ''}</div>
+    <div><span class="lbl">רק ב: ${esc(nm(a))}</span>${li(onlyA)}${pa.length ? `<div class="pal">${sw(pa)}</div>` : ''}</div>
+    <div><span class="lbl">רק ב: ${esc(nm(b))}</span>${li(onlyB)}${pb.length ? `<div class="pal">${sw(pb)}</div>` : ''}</div></div>
+    <button class="lnk" data-incmpx>סגירת ההשוואה</button></div>`;
 }
 function renderInspire() {
   $('#inMic').innerHTML = micBtn();
   const done = INS.filter((x) => x.status === 'done'), ideasN = done.reduce((a, x) => a + ((x.result || {}).ideas || []).length, 0);
   $('#inTitle').textContent = done.length ? `${done.length} מקורות, ${ideasN} רעיונות לאימוץ` : 'מה שראית בחוץ, ככלל שלך';
-  $('#inList').innerHTML = INS.length ? INS.map(inCard).join('') : `<div class="empty">${inLoaded ? 'עוד אין השראות. מתחילים בטור: כתובת של אתר שאהבת, משהו לחפש, או תמונה.' : 'טוען…'}</div>`;
+  $('#inList').innerHTML = INS.length ? cmpHtml() + INS.map(inCard).join('') : `<div class="empty">${inLoaded ? 'עוד אין השראות. מתחילים בטור: כתובת של אתר שאהבת, משהו לחפש, או תמונה.' : 'טוען…'}</div>`;
   if (!inLoaded) loadIns().then(() => route === 'inspire' && renderInspire());
   const busy = INS.some((x) => x.status === 'pending' || x.status === 'working');
   if (busy && !inPoll) inPoll = setInterval(async () => { await loadIns(); if (route === 'inspire') renderInspire(); if (!INS.some((x) => x.status === 'pending' || x.status === 'working')) { clearInterval(inPoll); inPoll = null; } }, 6000);
@@ -610,6 +648,11 @@ $('#inFile').addEventListener('change', async (e) => {
   $('#inFileName').textContent = f.name;
 });
 $$('[data-ik]').forEach((b) => b.addEventListener('click', () => setInKind(b.dataset.ik)));
+/* קישור לפינטרסט או לקובץ תמונה שהודבק במצב "אתר" עובר לבד למצב "תמונה" */
+$('#inInput').addEventListener('input', (e) => {
+  const v = e.target.value.trim();
+  if (inKind === 'url' && (/^https?:\/\/([a-z]+\.)?(pin\.it|pinterest\.[a-z.]+)\//i.test(v) || /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(v))) { setInKind('image'); toast('זוהתה תמונה, עברתי למצב "תמונה"'); }
+});
 async function scout(id, image) {
   try { await fetch(`${SB}/functions/v1/cgh-scout`, { method: 'POST', headers: SBH, body: JSON.stringify({ id, image_b64: image || undefined }) }); } catch (e) { /* polled */ }
   await loadIns(); if (route === 'inspire') renderInspire();
@@ -629,7 +672,9 @@ $('#inForm').addEventListener('submit', async (e) => {
   scout(id, img);
 });
 $('#inList').addEventListener('click', async (e) => {
-  const h = e.target.closest('[data-inhide]'), rt = e.target.closest('[data-inretry]'), ad = e.target.closest('[data-adopt]');
+  const h = e.target.closest('[data-inhide]'), rt = e.target.closest('[data-inretry]'), ad = e.target.closest('[data-adopt]'), cm = e.target.closest('[data-incmp]');
+  if (e.target.closest('[data-incmpx]')) { inCmp = []; renderInspire(); return; }
+  if (cm) { const id = +cm.dataset.incmp; inCmp = inCmp.includes(id) ? inCmp.filter((x) => x !== id) : [...inCmp, id].slice(-2); renderInspire(); if (inCmp.length) $('#inList').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (h) { await fetch(`${SB}/rest/v1/rpc/cgh_inspiration_hide`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: +h.dataset.inhide }) }); INS = INS.filter((x) => x.id !== +h.dataset.inhide); renderInspire(); toast('הוסר'); }
   if (rt) { const x = INS.find((y) => y.id === +rt.dataset.inretry); if (x) { x.status = 'working'; renderInspire(); scout(x.id); } }
   if (ad) {

@@ -361,3 +361,17 @@ code{unicode-bidi:isolate;direction:ltr}
 .inup>span:first-of-type{background:var(--paper);box-shadow:var(--sh);padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
 .inup:hover>span:first-of-type{box-shadow:var(--sh2)}
 .inup{position:relative}
+/* השוואה בין השראות, והתראות בדף הפתיחה */
+.lnk[aria-pressed=true]{color:var(--bordo);font-weight:600}
+.incmp{background:var(--soft);padding:16px 18px;display:grid;gap:8px}
+.incmp h3{margin:0;font-size:20px}
+.cmpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cmpgrid>div{background:var(--paper);padding:12px 14px;display:grid;gap:6px;align-content:start}
+.cmpgrid>div:first-child{border-top:3px solid var(--good)}
+.cmpgrid ul{margin:0;padding-inline-start:18px;display:grid;gap:6px;font-size:15px}
+.cmpgrid .why{display:block;font-size:13px;color:var(--gray)}
+.alerts{display:grid;gap:4px;margin:8px 0 16px}
+.alert{display:block;padding:10px 14px;text-decoration:none;color:inherit;border-inline-start:3px solid var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--paper))}
+.alert.soft{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--paper))}
+.alert:hover{box-shadow:var(--sh)}
+@media (max-width:900px){.cmpgrid{grid-template-columns:1fr}}
