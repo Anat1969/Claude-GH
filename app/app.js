@@ -13,11 +13,17 @@ const RULE_FILES = { 'rules/language.md': 'שפה וטון', 'rules/narrative.md
 const FALLBACK = ['CLAUDE.md', ...Object.keys(RULE_FILES), ...SK.filter((s) => s.id !== 'anat-standards').map((s) => `.claude/skills/${s.id}/SKILL.md`), 'account-skill/anat-standards/SKILL.md'];
 const ic = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const inl = (s) => esc(s)
+// הבלטה אוטומטית: פרמטר בתחילת שורה (עד הנקודתיים) ומספרים מודגשים, ותאריך נשאר שקט.
+const emph = (h) => { let skip = 0; return h.split(/(<[^>]+>)/).map((part) => {
+  if (part[0] === '<') { if (/^<(code|a|b|mark)\b/.test(part)) skip++; else if (/^<\/(code|a|b|mark)>/.test(part)) skip--; return part; }
+  return skip > 0 ? part : part.replace(/(\d{1,2}\.\d{1,2}\.\d{4})|(?<![\w#&;.\/-])(\d+(?:[.,:]\d+)*%?)(?![\w;])/g, (m, date, num) => (date ? `<span class="dt">${date}</span>` : `<b class="num">${num}</b>`));
+}).join(''); };
+const inl = (s) => emph(esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
   .replace(/==(.+?)==/g, '<mark>$1</mark>')
-  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+  .replace(/^([^:<>&]{2,34}):(?=\s)/, (m, a) => (a.trim().split(/\s+/).length <= 4 ? `<b class="prm">${a}:</b>` : m)));
 const md = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/==(.+?)==/g, '<mark>$1</mark>');
 const ago = (d) => {
   const m = Math.round((Date.now() - new Date(d)) / 60000);
@@ -330,14 +336,16 @@ function applyHL() {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'sched', 'legend'];
+const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'parts', 'articles', 'sched', 'legend'];
 function onHash() {
   let h = location.hash.slice(1) || 'cover';
   if (h.startsWith('skill-')) { curSkill = h.slice(6); skView = 'deck'; h = 'skills'; }
   if (h.startsWith('rule-')) { curDoc = h.slice(5); h = 'rules'; }
+  if (h.startsWith('parts-')) { window.CGHX && (CGHX.focus = h.slice(6)); h = 'parts'; }
+  if (h.startsWith('article-')) { window.CGHX && (CGHX.article = +h.slice(8)); h = 'articles'; }
   if (h === 'queue') { h = 'open'; setTimeout(() => $('#queue').scrollIntoView({ behavior: 'smooth' }), 50); }
   if (!VIEWS.includes(h)) h = 'cover';
-  route = h;
+  route = h; document.body.dataset.route = h;
   $$('section.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + h));
   $$('.nav a').forEach((a) => (a.getAttribute('href') === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   render(); if (!location.hash.includes('queue')) window.scrollTo(0, 0);
@@ -353,6 +361,7 @@ function render() {
   if (route === 'legend') renderLegend();
   if (route === 'inspire') renderInspire();
   if (route === 'sched') renderSched();
+  if (window.CGHX) CGHX.render(route);
   applyHL();
   $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
 }
@@ -385,11 +394,21 @@ function drawArt() {
     nodes += `<g class="node" data-id="${k.id}" tabindex="0" role="button" aria-label="${esc(name(k))}: מופעל ב-${st.length} שלבים"><circle cx="${x}" cy="${y}" r="${6 + Math.min(8, Math.sqrt(lines) / 2.6)}" fill="${col}"/><text x="${lx}" y="${ly + 4}" text-anchor="${right ? 'start' : 'end'}" font-family="IBM Plex Sans Hebrew" font-size="${FS}" fill="#1c1c1a">${esc(name(k))}</text></g>`;
   });
   const busy = load.indexOf(Math.max(...load)), wide = sk.filter((k) => k.id !== 'anat-standards').sort((a, b) => (MAT[b.id] || []).length - (MAT[a.id] || []).length)[0];
-  const center = `<circle cx="${C}" cy="${C}" r="30" fill="#33332f"/><text x="${C}" y="${C + 4}" text-anchor="middle" font-family="IBM Plex Mono" font-size="${narrow ? 15 : 10}" fill="#fff">CLAUDE</text>`;
+  // שורה שנכתבה עוברת דרך התור ומעירה שיחה: נקודה יוצאת מהמרכז, עוברת בשלב, ומגיעה לסקיל.
+  let travel = '';
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) sk.forEach((k, i) => {
+    const st = MAT[k.id] || []; if (!st.length) return;
+    const a = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / sk.length, x = C + RO * Math.cos(a), y = C + RO * Math.sin(a), p = stPos[st[i % st.length]];
+    const mr = (RI + RO) / 2, ma = (p.a + a) / 2 + (Math.abs(p.a - a) > Math.PI ? Math.PI : 0), dur = 5.5, bg = (i * 0.8).toFixed(1);
+    const d = `M${C} ${C} L${p.x} ${p.y} Q${C + mr * 0.7 * Math.cos(ma)} ${C + mr * 0.7 * Math.sin(ma)} ${x} ${y}`;
+    travel += `<circle r="${narrow ? 6 : 4}" fill="${FAM[k.cur ? k.cur.fam : 'tools'].c}" opacity="0"><animateMotion dur="${dur}s" begin="${bg}s" repeatCount="indefinite" path="${d}" calcMode="spline" keyTimes="0;1" keySplines=".4 0 .2 1"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="${dur}s" begin="${bg}s" repeatCount="indefinite"/></circle>`;
+  });
+  const wave = travel ? `<circle cx="${C}" cy="${C}" r="30" fill="none" stroke="#7a1f2b" stroke-width="1.5"><animate attributeName="r" values="30;${RI}" dur="4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="4s" repeatCount="indefinite"/></circle>` : '';
+  const center = `${wave}<circle cx="${C}" cy="${C}" r="30" fill="#33332f"/><text x="${C}" y="${C + 4}" text-anchor="middle" font-family="IBM Plex Mono" font-size="${narrow ? 15 : 10}" fill="#fff">CLAUDE</text>`;
   const legFam = famOrder.filter((f) => sk.some((k) => (k.cur ? k.cur.fam : 'tools') === f)).map((f) => `<span><i style="background:${FAM[f].c}"></i>${FAM[f].he}</span>`).join('');
-  el.innerHTML = `<figure class="artfig"><svg viewBox="0 0 ${W} ${W}" role="img" aria-label="מפת הסקילים: איזה סקיל מופעל באיזה שלב עבודה" style="direction:ltr;background:#fff">${rays}${stg}${nodes}${center}</svg>
+  el.innerHTML = `<figure class="artfig"><svg viewBox="0 0 ${W} ${W}" role="img" aria-label="מפת הסקילים: איזה סקיל מופעל באיזה שלב עבודה" style="direction:ltr;background:#fff">${rays}${stg}${travel}${nodes}${center}</svg>
   <figcaption><p class="ins"><mark>השלב הצפוף: ${STAGES[busy]}, ${load[busy]} סקילים</mark></p>
-  <p class="src">במרכז CLAUDE.md, שממנו נטען הכול. בטבעת הפנימית ${STAGES.length} שלבי העבודה, וגודל הנקודה הוא מספר הסקילים בשלב. בטבעת החיצונית ${sk.length} הסקילים, וגודל הנקודה הוא אורך הקובץ החי. קו: הסקיל מופעל בשלב. הטוען מחובר לכל השלבים${wide ? `, ואחריו ${esc(name(wide))} עם ${(MAT[wide.id] || []).length}` : ''}. לחיצה על סקיל פותחת את המצגת שלו.</p>
+  <p class="src">במרכז CLAUDE.md, שממנו נטען הכול. בטבעת הפנימית ${STAGES.length} שלבי העבודה, וגודל הנקודה הוא מספר הסקילים בשלב. בטבעת החיצונית ${sk.length} הסקילים, וגודל הנקודה הוא אורך הקובץ החי. קו: הסקיל מופעל בשלב. נקודה נעה: כלל שיוצא מהמרכז ומגיע לסקיל. הטוען מחובר לכל השלבים${wide ? `, ואחריו ${esc(name(wide))} עם ${(MAT[wide.id] || []).length}` : ''}. לחיצה על סקיל פותחת את המצגת שלו.</p>
   <div class="artleg">${legFam}</div></figcaption></figure>
   <style>#art{display:flex;flex-direction:column;height:100%}#art .artfig{margin:0;display:flex;flex-direction:column;height:100%;min-height:0}#art svg{flex:1;min-height:0;width:100%;height:auto}#art .node{cursor:pointer}#art .node text{paint-order:stroke;stroke:#fff;stroke-width:4px}#art .stage text{paint-order:stroke;stroke:#fff;stroke-width:4px}
   #art svg.dim .ray{stroke-opacity:.07}#art svg.dim .ray.on{stroke-opacity:.95;stroke-width:2.4}#art svg.dim .node:not(.on){opacity:.3}#art svg.dim .stage:not(.on){opacity:.3}
@@ -426,7 +445,9 @@ function renderOpen() {
   const fails = SCH.filter((x) => x.enabled && /נכשל/.test(x.last_status || '')), never = (GH || []).filter((w) => !w.last), red = (GH || []).filter((w) => w.last && w.last.conclusion && w.last.conclusion !== 'success' && w.last.conclusion !== 'skipped');
   const ghName = (w) => (GH_HE[(w.path.split('/').pop() || '').replace(/\.ya?ml$/, '')] || w.name).split(':')[0];
   const synced = SCH.reduce((m, x) => (x.updated_at > m ? x.updated_at : m), ''), stale = synced && Date.now() - new Date(synced) > 26 * 3600e3;
+  const qfail = S.queue.filter((q) => q.status === 'failed' && Date.now() - new Date(q.created_at) < 14 * 864e5);
   al.innerHTML = [
+    ...qfail.slice(0, 3).map((q) => `<a class="alert" href="#queue"><b>כלל מהאפליקציה לא נכנס לריפו:</b> ${esc((q.new_text || q.old_text || '').replace(/^\s*[-*]\s+/, '').slice(0, 70))}. ${esc(q.result || 'התנגשות עם שינוי אחר')}. אפשר לנסח מחדש ולשלוח שוב.</a>`),
     ...fails.map((x) => `<a class="alert" href="#sched"><b>משימה נכשלה:</b> ${esc(x.name)}. ${esc(x.last_status)}${x.last_run ? ', ' + ago(x.last_run) : ''}.</a>`),
     ...red.map((w) => `<a class="alert" href="#sched"><b>משימה בריפו נכשלה:</b> ${esc(ghName(w))}, ${ago(w.last.created_at)}.</a>`),
     ...(stale ? [`<a class="alert soft" href="#sched"><b>רשימת התזמונים לא התעדכנה</b> מאז ${ago(synced)}. משימת הסנכרון צריכה את החיבור Supabase (מוסיפים במסך המשימות ב-claude.ai).</a>`] : []),
@@ -447,9 +468,11 @@ function renderOpen() {
     ['#rules', 'הכללים', 'שכל', 'כל CLAUDE.md והכללים המשותפים, לקריאה ולעריכה.'],
     ['#skills', 'הסקילים', 'שכל', `${sk.length} מצגות, והמקור החי של כל סקיל.`],
     ['#inspire', 'השראה', 'יצר', 'אתר, חיפוש או תמונה, שמזוקקים לכללים לאימוץ.'],
+    ['#parts', 'רכיבים', 'שכל', 'מפה בשלוש שכבות, תלת־ממד עם צירים, ניווט בהיררכיה וטבלה ממוינת.'],
+    ['#articles', 'מאמרים', 'יצר', 'מאמר A4 על כל נושא: חתך רוחבי, מיקרו ומאקרו. הדפסה ויצירה בלחיצה.'],
     ['#sched', 'תזמונים', 'אמון', 'מה רץ לבד, מתי, ומה קרה בריצה האחרונה.'],
     ['#legend', 'מקרא ומקורות', 'אמון', 'מה אומר כל צבע וכל סימן, ומאיפה זה נקרא.']
-  ].map(([h, t, w, d]) => `<a href="${h}"><span class="pw">פונה אל ${w}</span><h3>${t}</h3><p class="src" style="font-size:15px;color:var(--ink2)">${d}</p></a>`).join('');
+  ].map(([h, t, w, d]) => `<a href="${h}" style="--page:var(--p-${h.slice(1)})"><span class="pw">פונה אל ${w}</span><h3>${t}</h3><p class="src" style="font-size:15px;color:var(--ink2)">${d}</p></a>`).join('');
 }
 
 function renderRules() {
@@ -528,9 +551,12 @@ function renderLegend() {
   $('#leg').innerHTML = [
     ['צבעי משמעות', [['var(--bad)', 'בעיה'], ['var(--good)', 'פתרון, ונכנס לריפו'], ['var(--warn)', 'גבולי ברמזור'], ['var(--marker)', 'תובנה, ושינוי שממתין'], ['var(--sel)', 'נבחר, ופעולה ראשית']]],
     ['משפחות הסקילים', Object.values(FAM).map((f) => [f.c, f.he])],
+    ['חמישה גוונים של אפור', [['var(--g1)', 'פחם: נבחר, ופעולה ראשית'], ['var(--g2)', 'גרפיט: טקסט משני'], ['var(--g3)', 'אבן: מקור, תווית, ומה שלא פעיל'], ['var(--g4)', 'ערפל: קו, הפרדה וריחוף'], ['var(--g5)', 'גיר: רקע של כפתור ושל כרטיס']]],
+    ['צבע לכל דף', [['var(--p-open)', 'פתיחה (בורדו)'], ['var(--p-anatomy)', 'הממשק'], ['var(--p-rules)', 'הכללים'], ['var(--p-skills)', 'הסקילים'], ['var(--p-inspire)', 'השראה'], ['var(--p-parts)', 'רכיבים'], ['var(--p-articles)', 'מאמרים'], ['var(--p-sched)', 'תזמונים']]],
     ['ארבע רמות ידע', [['var(--good)', 'עובדה, עם מקור'], ['var(--warn)', 'פרשנות'], ['var(--gray)', 'השערה, וכתוב איך בודקים'], ['transparent', 'דמיון: מסגרת מקווקוות']]]
   ].map(([t, a]) => `<div class="box"><h3>${t}</h3>${a.map(([c, l]) => `<div class="lg"><span class="sw" style="background:${c};${c === 'transparent' ? 'border:2px dashed var(--gray)' : ''}"></span>${l}</div>`).join('')}</div>`).join('') +
   `<div class="box"><h3>סימנים</h3><div class="lg"><i class="pin" style="position:static">7</i>נעץ: כלל שמסומן על מסך הדוגמה</div><div class="lg"><span class="tag" style="margin:0">ממתין</span>שינוי שנשמר בענן ועוד לא נכנס לריפו</div><div class="lg"><span class="pulse"><i></i></span>נקודה ירוקה בסרגל: נקרא עכשיו מהמקור</div></div>` +
+  `<div class="box" style="grid-column:1/-1"><h3>שיחת פיתוח חדשה על האפליקציה הזו</h3><p>אין היום קישור רשמי שפותח שיחת Claude Code עם ריפו שנבחר מראש (נבדק מול התיעוד ב-07.12.2026). לכן הכפתור מעתיק שורת פתיחה עם שם הריפו, ופותח שיחה חדשה. שם בוחרים את הריפו <b>Claude-GH</b> ומדביקים.</p><div class="row" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="devChat">העתקה ופתיחת שיחה חדשה</button><code id="devLine" style="align-self:center">האפיון כממשק: המשך פיתוח. ריפו Anat1969/Claude-GH, תיקיית app/. כתובת חיה: https://haifyun-kememshak.vercel.app</code></div></div>` +
   `<div class="box" style="grid-column:1/-1"><h3>מקורות</h3><p>הכול נקרא בכל פתיחה מ-<a href="https://github.com/${REPO}" target="_blank" rel="noopener">github.com/${REPO}</a>: CLAUDE.md, rules/ ו-${skillsLive().length} קובצי SKILL.md. גרסה ${String(S.sha).slice(0, 7)}, נקראה ${S.at ? ago(S.at) : ''}.</p><p class="src">שורות התובנה, המצגות והנעצים הם תקציר שנכתב ב-04.12.2026. בכל סתירה, הקובץ במקור גובר, והכלל המאוחר בתאריך גובר על המוקדם.</p></div>`;
 }
 
@@ -597,7 +623,7 @@ function inCard(x) {
     <div class="inbody"><span class="lbl">${kindHe} · ${esc(src)} · ${ago(x.created_at)}</span>
     <h3 class="ins">${md(esc(r.title || ''))}</h3><p>${esc(r.summary || '')}</p>
     ${x.requirement ? `<p class="src">הדרישה: ${esc(x.requirement)}</p>` : ''}
-    ${pal ? `<div class="pal">${pal}</div>` : ''}
+    ${pal ? `<div class="pal">${pal}${S.queue.some((q) => (q.new_text || '').includes((r.palette || [])[0]) && (q.new_text || '').includes('לוח צבעים')) ? '<span class="st pending">הלוח נשלח לריפו</span>' : `<button class="lnk" data-adoptpal="${x.id}">אימוץ הלוח כצבעי DNA</button>`}</div>` : ''}
     ${r.typography || r.composition ? `<p class="src">${r.typography ? 'טיפוגרפיה: ' + esc(r.typography) + '. ' : ''}${r.composition ? 'קומפוזיציה: ' + esc(r.composition) : ''}</p>` : ''}
     <ol class="ideas">${ideas}</ol>
     ${r.nosearch ? '<p class="warn">בלי חיפוש חי: הדוגמאות מהזיכרון של המודל, ויש לאמת אותן לפני שמאמצים.</p>' : ''}
@@ -677,6 +703,14 @@ $('#inList').addEventListener('click', async (e) => {
   if (cm) { const id = +cm.dataset.incmp; inCmp = inCmp.includes(id) ? inCmp.filter((x) => x !== id) : [...inCmp, id].slice(-2); renderInspire(); if (inCmp.length) $('#inList').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (h) { await fetch(`${SB}/rest/v1/rpc/cgh_inspiration_hide`, { method: 'POST', headers: SBH, body: JSON.stringify({ p_id: +h.dataset.inhide }) }); INS = INS.filter((x) => x.id !== +h.dataset.inhide); renderInspire(); toast('הוסר'); }
   if (rt) { const x = INS.find((y) => y.id === +rt.dataset.inretry); if (x) { x.status = 'working'; renderInspire(); scout(x.id); } }
+  const ap = e.target.closest('[data-adoptpal]');
+  if (ap) {
+    const x = INS.find((y) => y.id === +ap.dataset.adoptpal), cols = (x.result.palette || []).filter((c) => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 6);
+    const line = `- לוח צבעים לשכבת ה-DNA של אפליקציה, לבחירה בתעודת ה-DNA: ${cols.join(', ')}. (${today()}, השראה: ${x.kind === 'search' ? 'חיפוש' : host(x.input)})`;
+    ap.disabled = true;
+    try { await submit('add', 'rules/design.md', null, null, line); renderInspire(); } catch (err) { ap.disabled = false; toast(err.message); }
+    return;
+  }
   if (ad) {
     const [id, i] = ad.dataset.adopt.split(':').map(Number), x = INS.find((y) => y.id === id), d = x.result.ideas[i];
     const file = d.domain === 'ux' ? 'rules/ux.md' : 'rules/design.md';
@@ -761,6 +795,9 @@ function setMenu() {
 }
 customElements.whenDefined('ai-menu').then(setMenu).catch(() => {});
 addEventListener('cover-open', (e) => { if (e.detail && String(e.detail.href || '').startsWith('#')) { e.preventDefault && e.preventDefault(); } });
+
+document.addEventListener('click', (e) => { if (!e.target.closest('#devChat')) return; const t = $('#devLine').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('שורת הפתיחה הועתקה. מדביקים בשיחה החדשה'), () => toast('ההעתקה נחסמה. מסמנים את השורה ומעתיקים')); window.open('https://claude.ai/code', '_blank', 'noopener'); });
+window.CGH = { $, $$, esc, inl, ic, toast, ago, SB, SBH, REPO, allSections, skillsLive, RULE_FILES, state: () => S };
 
 /* ---------- start: show the last copy at once, then read the source ---------- */
 try {

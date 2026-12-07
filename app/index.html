@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600&family=Chivo:wght@300;500&family=Frank+Ruhl+Libre:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Hebrew:wght@300;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="extra.css">
 </head>
 <body>
 <header class="bar">
@@ -20,11 +21,11 @@
     <span>האפיון כממשק</span>
   </a>
   <nav class="nav" aria-label="ניווט תוכן">
-    <a href="#open">פתיחה</a><a href="#anatomy">הממשק</a><a href="#rules">הכללים</a><a href="#skills">הסקילים</a><a href="#inspire">השראה</a><a href="#sched">תזמונים</a><a href="#legend">מקרא ומקורות</a>
+    <a href="#open" style="--page:var(--p-open)" title="פתיחה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h10v17M3 21h18M15 7l4 1.2V21"/><path d="M12 12.5h.01"/></svg><span>פתיחה</span></a><a href="#anatomy" style="--page:var(--p-anatomy)" title="הממשק"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15"/><path d="M3 9h18M14 9v10"/></svg><span>הממשק</span></a><a href="#rules" style="--page:var(--p-rules)" title="הכללים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg><span>הכללים</span></a><a href="#skills" style="--page:var(--p-skills)" title="הסקילים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>הסקילים</span></a><a href="#inspire" style="--page:var(--p-inspire)" title="השראה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg><span>השראה</span></a><a href="#parts" style="--page:var(--p-parts)" title="רכיבים"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><circle cx="17" cy="6.5" r="3.5"/><path d="M6.5 14l3.5 7H3zM14 14h7v7h-7z"/></svg><span>רכיבים</span></a><a href="#articles" style="--page:var(--p-articles)" title="מאמרים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span>מאמרים</span></a><a href="#sched" style="--page:var(--p-sched)" title="תזמונים"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>תזמונים</span></a><a href="#legend" style="--page:var(--p-legend)" title="מקרא"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="5"/><circle cx="5.5" cy="17" r="2.5"/><path d="M12 6.5h9M12 17h9"/></svg><span>מקרא</span></a>
   </nav>
   <div class="gsearch" role="search"><input id="gq" type="search" placeholder="חיפוש בכל ההנחיות" aria-label="חיפוש בכל ההנחיות והסקילים" autocomplete="off"><div id="gres" class="gres" hidden></div></div>
   <span class="pulse" id="pulse" title="מתי נקרא המקור"><i></i><span id="pulseT">טוען מהמקור</span></span>
-  <ai-menu chat="https://claude.ai/code/session_018qeN1ArECoAnsa4XMEofLf" phone></ai-menu>
+  <ai-menu chat="https://claude.ai/code" phone></ai-menu>
 </header>
 
 <main>
@@ -199,6 +200,62 @@
 </section>
 
 <!-- תזמונים: אמון. מה רץ, מתי, ומה קרה בריצה האחרונה -->
+<!-- רכיבים: שכל. כלי הניווט הקבועים, חיים, על הנתונים של ההנחיות -->
+<section class="view" id="v-parts">
+  <div class="head">
+    <div><span class="lbl">רכיבים</span><h1 id="ptTitle">ארבעה כלי ניווט, על הנתונים שלך</h1></div>
+    <div class="how">
+      <div><span class="lbl">למה</span>כלל על ניווט מובן רק כשמפעילים אותו ביד.</div>
+      <div><span class="lbl">מה עושים</span>מנסים כל כלי: שכבות, סיבוב, עלייה וירידה, מיון.</div>
+      <div><span class="lbl">מה יוצא</span>דוגמה חיה שכל אפליקציה חדשה מקבלת כמו שהיא.</div>
+    </div>
+  </div>
+  <div class="rail ptfocus" id="ptFocus" role="group" aria-label="מה להציג"></div>
+  <div class="ptgrid" id="ptGrid">
+    <article class="pt" data-pt="map"><header><h2>מפה בשלוש שכבות</h2><p class="ins"><mark>אותו מקום, שלוש שאלות</mark></p></header>
+      <div class="pttools" id="mapTools"></div>
+      <div class="ptstage"><div id="mapBox" class="mapbox" aria-label="מפה של אשדוד"></div></div>
+      <p class="src" id="mapNote"></p></article>
+    <article class="pt" data-pt="d3"><header><h2>תלת־ממד עם מערכת צירים</h2><p class="ins"><mark id="d3Ins">עיר הכללים: כל סעיף הוא בניין</mark></p></header>
+      <div class="pttools" id="d3Tools"></div>
+      <div class="ptstage"><canvas id="d3" class="d3" tabindex="0" aria-label="המחשה תלת־ממדית של הסעיפים: גרירה מסובבת, גלגלת מקרבת"></canvas><div id="d3Tip" class="d3tip" hidden></div></div>
+      <div class="ptleg" id="d3Leg"></div></article>
+    <article class="pt" data-pt="tree"><header><h2>ניווט בהיררכיה</h2><p class="ins"><mark>חמישה כיוונים, ותמיד יודעים איפה</mark></p></header>
+      <div class="pttools" id="trTools"></div>
+      <div class="trbody" id="trBody" tabindex="0"></div></article>
+    <article class="pt" data-pt="table"><header><h2>טבלה שממיינים בלחיצה</h2><p class="ins"><mark id="tbIns">לחיצה על כותרת ממיינת, ושוב הופכת</mark></p></header>
+      <div class="tbwrap" id="tbBody"></div></article>
+  </div>
+</section>
+
+<!-- מאמרים: יצר. מאמר A4 שנכתב מתוך הכללים עצמם -->
+<section class="view" id="v-articles">
+  <div class="head">
+    <div><span class="lbl">מאמרים</span><h1 id="arTitle">הכללים, כמאמר בעמוד אחד</h1></div>
+    <div class="how">
+      <div><span class="lbl">למה</span>כלל בודד לא מראה את הרעיון שמחבר אותו לאחרים.</div>
+      <div><span class="lbl">מה עושים</span>בוחרים מאמר, או כותבים נושא ויוצרים חדש.</div>
+      <div><span class="lbl">מה יוצא</span>עמוד A4 להדפסה, שנכתב רק מתוך הכללים שלך.</div>
+    </div>
+  </div>
+  <div class="page">
+    <aside class="side">
+      <div class="rail" id="arCuts" role="group" aria-label="סוג המאמר"></div>
+      <div class="arlist" id="arList"></div>
+      <form class="arform" id="arForm">
+        <span class="lbl">מאמר חדש</span>
+        <input id="arTopic" type="text" maxlength="120" placeholder="נושא, למשל: צבע עם משמעות" aria-label="נושא המאמר">
+        <div class="rail" id="arNewCut" role="group" aria-label="חתך המאמר החדש"></div>
+        <button class="btn pri" id="arGo" type="submit">יצירת מאמר</button>
+        <p class="src" id="arHint">הבינה כותבת רק מתוך שורות הכללים שנמצאו על הנושא. ציטוט נבדק מילה במילה.</p>
+      </form>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="arPrint">הדפסת כל המאמרים</button><button class="btn" id="arDown">הורדה כקובץ</button></div>
+    </aside>
+    <div class="main"><div class="arpager" id="arPager"></div><div id="arSheet"></div></div>
+  </div>
+</section>
+<div id="arPrintAll" aria-hidden="true"></div>
+
 <section class="view" id="v-sched">
   <div class="head">
     <div><span class="lbl">תזמונים</span><h1 id="scTitle">מה רץ לבד, ומתי</h1></div>
@@ -240,6 +297,7 @@
 <script src="https://appofapp-gh.vercel.app/cover.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="extra.js"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
