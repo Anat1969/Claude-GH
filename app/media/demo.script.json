@@ -1,0 +1,145 @@
+{
+ "title": "האפיון כממשק",
+ "kicker": "מאות כללים, עשרות שיחות. מי זוכר את כולם?",
+ "promise": "ההנחיות שלך, חיות על מסך אחד",
+ "closeBig": "ההנחיות שלך, חיות על מסך אחד",
+ "close": "קוראים, משנים, יוצרים",
+ "url": "haifyun-kememshak.vercel.app",
+ "owner": "A&I · אד׳ ענת שטיבלמן",
+ "style": "film",
+ "colors": {
+  "ink": "#33332f",
+  "accent": "#ffe45c"
+ },
+ "voice": "Aoede",
+ "music": "sunrise",
+ "musicVolume": 0.5,
+ "ready": "#art svg, .head h1",
+ "sayTitle": "מאות כללים נכתבו בעשרות שיחות. איך רואים את כולם יחד, ואיך משנים אחד בלי לאבד את השאר?",
+ "scenes": [
+  {
+   "goto": "#cover",
+   "ready": "#art svg .node",
+   "insight": "שורה שנכתבה מעירה שיחה",
+   "say": "כל נקודה כאן היא סקיל, וכל קו הוא שלב בעבודה. והכול יוצא ממקור אחד.",
+   "steps": [
+    {
+     "hover": "#art .node:nth-of-type(3)",
+     "pause": 1400
+    },
+    {
+     "hover": "#art .node:nth-of-type(9)",
+     "pause": 1400
+    }
+   ]
+  },
+  {
+   "goto": "#open",
+   "ready": "#steps .step",
+   "insight": "כל הכללים, על מסך אחד, חי",
+   "say": "דף הפתיחה קורא את המקור בכל כניסה, ומראה מה השתנה מאז הביקור הקודם.",
+   "steps": [
+    {
+     "hover": "#steps .step",
+     "pause": 900
+    },
+    {
+     "scroll": 380,
+     "pause": 900
+    }
+   ]
+  },
+  {
+   "goto": "#rules",
+   "ready": ".doc .it",
+   "insight": "לוחצים על כלל, ומשנים אותו",
+   "say": "לחיצה על כלל פותחת אותו לעריכה. השינוי נשמר בענן, ונכנס לכל שיחה חדשה.",
+   "steps": [
+    {
+     "hover": ".doc .it",
+     "pause": 700
+    },
+    {
+     "click": ".doc .it",
+     "pause": 1500
+    }
+   ]
+  },
+  {
+   "goto": "#parts-d3",
+   "ready": "#d3Tools .chip",
+   "insight": "עיר הכללים: כל סעיף הוא בניין",
+   "say": "בדף הרכיבים הכללים הופכים לעיר. מסובבים, מתקרבים, ובוחרים מה הגובה מודד.",
+   "steps": [
+    {
+     "click": "[data-dv=top]",
+     "pause": 1100
+    },
+    {
+     "click": "[data-da=fresh]",
+     "pause": 900
+    },
+    {
+     "click": "[data-dv=iso]",
+     "pause": 1100
+    },
+    {
+     "click": "[data-dz=\"1.25\"]",
+     "pause": 800
+    }
+   ]
+  },
+  {
+   "goto": "#parts-map",
+   "ready": "#mapBox .leaflet-tile-loaded",
+   "insight": "אותו מקום, שלוש שאלות",
+   "say": "מפה אחת, שלוש שכבות: גרפי, לוויין ועומק. כך תנווט כל אפליקציה חדשה.",
+   "steps": [
+    {
+     "click": "[data-ml=sat]",
+     "pause": 1700
+    },
+    {
+     "click": "[data-ml=depth]",
+     "pause": 1700
+    }
+   ]
+  },
+  {
+   "goto": "#articles",
+   "ready": "#arSheet .a4",
+   "insight": "הכללים, כמאמר בעמוד אחד",
+   "say": "ומכל נושא נכתב מאמר בעמוד אחד, רק מתוך הכללים עצמם. מדפיסים, ומשתפים.",
+   "steps": [
+    {
+     "click": "[data-arp=\"1\"]",
+     "pause": 1300
+    },
+    {
+     "click": "[data-arp=\"1\"]",
+     "pause": 1300
+    },
+    {
+     "hover": "#arPrint",
+     "pause": 800
+    }
+   ]
+  },
+  {
+   "goto": "#inspire",
+   "ready": "#inForm",
+   "insight": "השראה שהופכת לכלל",
+   "say": "אתר, חיפוש או תמונה מזוקקים לרעיונות, ובלחיצה אחת הופכים לכלל שלך.",
+   "steps": [
+    {
+     "click": "[data-ik=search]",
+     "pause": 900
+    },
+    {
+     "click": "[data-ik=image]",
+     "pause": 1100
+    }
+   ]
+  }
+ ]
+}
