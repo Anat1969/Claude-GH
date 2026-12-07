@@ -1,5 +1,5 @@
 // מטמון של מעטפת האפליקציה בלבד. ההנחיות עצמן נקראות תמיד מהמקור.
-const C = 'cgh-shell-1', SHELL = ['./', 'index.html', 'style.css', 'data.js', 'app.js', 'cover.json', 'icon.svg'];
+const C = 'cgh-shell-2', SHELL = ['./', 'index.html', 'style.css', 'data.js', 'app.js', 'extra.js', 'extra.css', 'cover.json', 'icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
