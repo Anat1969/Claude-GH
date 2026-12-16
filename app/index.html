@@ -33,6 +33,21 @@
   <app-cover src="cover.json"><div slot="art" id="art" aria-label="מפת ההנחיות: במרכז CLAUDE.md, שלבי העבודה בטבעת הפנימית, והסקילים בטבעת החיצונית"></div></app-cover>
 </section>
 
+<section class="view" id="v-settings">
+  <div class="head">
+    <div><span class="lbl">הגדרות</span><h1 id="setTitle">משנים במקום שמחפשים</h1></div>
+    <div class="how">
+      <div><span class="lbl">למה</span>נושא שמצאת בחיפוש הוא גם מה שרצית לשנות. הכלל וההגדרה שלו באותו מקום.</div>
+      <div><span class="lbl">מה עושים</span>בוחרים נושא בטור, ומשנים בלחיצה. הסרגל והלוגו שלמעלה משתנים מיד.</div>
+      <div><span class="lbl">מה יוצא</span>ההגדרה נשמרת בענן, וחלה בכל מכשיר שפותח את האפליקציה.</div>
+    </div>
+  </div>
+  <div class="page">
+    <aside class="side"><div id="setList"></div><div id="setRules"></div></aside>
+    <div class="main" id="setMain"></div>
+  </div>
+</section>
+
 <section class="view" id="v-open">
   <div class="head">
     <div><span class="lbl">פתיחה</span><h1 id="openTitle">ההנחיות, חיות</h1></div>
@@ -298,6 +313,7 @@
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script src="extra.js"></script>
+<script src="settings.js"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
