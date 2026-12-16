@@ -318,6 +318,8 @@ code{unicode-bidi:isolate;direction:ltr}
 
 /* השראה: טופס בטור, כרטיס לכל מקור. בורדו מסמן "כלל": השורה שתיכנס לריפו, והכפתור שמכניס אותה */
 :root{--bordo:#7a1f2b}
+:root[data-theme=dark]{--bordo:#c9596b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bordo:#c9596b}}
 .inrail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .inp{width:100%;border:1px solid var(--line);border-radius:0;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);min-height:44px}
 .inform textarea{width:100%;min-height:76px;border:1px solid var(--line);border-radius:0;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);resize:vertical}
