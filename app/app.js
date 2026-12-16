@@ -229,7 +229,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function micBtn() { return SR ? `<button class="btn mic" type="button" data-mic aria-pressed="false" aria-label="הקלטה ותמלול">${ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')}</button>` : ''; }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-mic]'); if (!b) return;
-  const ta = b.closest('.ed,.addbox').querySelector('textarea');
+  const ta = b.closest('.ed,.addbox').querySelector('textarea,input[type=text]');
   if (b._rec) { b._rec.stop(); return; }
   const rec = new SR(); rec.lang = 'he-IL'; rec.interimResults = false;
   rec.onresult = (ev) => { ta.value = (ta.value ? ta.value + ' ' : '') + ev.results[0][0].transcript; ta.focus(); };
@@ -291,14 +291,18 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-ca
 
 /* ---------- חיפוש בסרגל: כל השורות בכל הקבצים ---------- */
 let HL = null;
+/* כל מילות החיפוש צריכות להופיע בשורה, בכל סדר, וגם עם ה' הידיעה ("סרגל ראשי" מוצא "הסרגל הראשי") */
+const qWords = (q) => q.trim().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 && w[0] === 'ה' ? w.slice(1) : w));
 function searchAll(q) {
-  const out = [], secs = allSections();
-  for (const s of secs) s.items.forEach((it) => { if (it.raw && (it.text || '').includes(q)) out.push({ to: '#rule-' + s.key, place: (s.n ? s.n + '. ' : '') + s.title, grp: s.grp, file: s.file, h: s.h, raw: it.raw, text: it.text }); });
-  for (const k of skillsLive()) k.doc.sections.forEach((sec) => sec.items.forEach((it) => { if (it.raw && (it.text || '').includes(q)) out.push({ to: '#skill-' + k.id, place: (k.cur ? k.cur.he : k.id) + ' · ' + sec.h, grp: 'סקיל', file: k.path, h: sec.h === 'פתיח' ? '' : sec.h, raw: it.raw, text: it.text }); }));
+  const W = qWords(q), hit = (t) => W.every((w) => t.includes(w));
+  const out = window.CGHS ? CGHS.search(q) : [], secs = allSections();
+  for (const s of secs) s.items.forEach((it) => { if (it.raw && hit(it.text || '')) out.push({ to: '#rule-' + s.key, place: (s.n ? s.n + '. ' : '') + s.title, grp: s.grp, file: s.file, h: s.h, raw: it.raw, text: it.text }); });
+  for (const k of skillsLive()) k.doc.sections.forEach((sec) => sec.items.forEach((it) => { if (it.raw && hit(it.text || '')) out.push({ to: '#skill-' + k.id, place: (k.cur ? k.cur.he : k.id) + ' · ' + sec.h, grp: 'סקיל', file: k.path, h: sec.h === 'פתיח' ? '' : sec.h, raw: it.raw, text: it.text }); }));
   return out;
 }
 function snippet(t, q) {
-  const c = t.replace(/\*\*|==|`/g, ''), i = c.indexOf(q), a = Math.max(0, i - 40);
+  const c = t.replace(/\*\*|==|`/g, ''); if (!c.includes(q)) q = qWords(q).find((w) => c.includes(w)) || '';
+  const i = Math.max(0, c.indexOf(q)), a = Math.max(0, i - 40);
   return esc((a ? '…' : '') + c.slice(a, i)) + '<mark>' + esc(q) + '</mark>' + esc(c.slice(i + q.length, i + q.length + 70)) + (c.length > i + q.length + 70 ? '…' : '');
 }
 const gq = $('#gq'), gres = $('#gres');
@@ -307,12 +311,14 @@ function drawSearch() {
   const q = gq.value.trim();
   if (q.length < 2 || !S.docs['CLAUDE.md']) { gres.hidden = true; return; }
   glist = searchAll(q); gsel = 0;
-  gres.innerHTML = glist.length ? `<p class="gsum">${glist.length} שורות עם "${esc(q)}"${glist.length > 30 ? '. מוצגות 30 הראשונות' : ''}</p>` + glist.slice(0, 30).map((r, i) => `<button class="gr" data-g="${i}" aria-selected="${i === 0}"><span class="gp">${esc(r.grp)} · ${esc(r.place)}</span><span>${snippet(r.text, q)}</span></button>`).join('') : `<p class="gsum">אין שורה עם "${esc(q)}".</p>`;
+  gres.innerHTML = glist.length ? `<p class="gsum">${glist.filter((r) => r.set).length ? glist.filter((r) => r.set).length + ' הגדרות לשינוי, ו-' : ''}${glist.filter((r) => !r.set).length} שורות עם "${esc(q)}"${glist.length > 30 ? '. מוצגות 30 הראשונות' : ''}</p>` + glist.slice(0, 30).map((r, i) => r.set ? `<button class="gr gset" data-g="${i}" aria-selected="${i === 0}"><span class="gp">הגדרה · משנים כאן</span><span><b>${esc(r.title)}</b> ${esc(r.sub)}</span></button>` : `<button class="gr" data-g="${i}" aria-selected="${i === 0}"><span class="gp">${esc(r.grp)} · ${esc(r.place)}</span><span>${snippet(r.text, q)}</span></button>`).join('') : `<p class="gsum">אין שורה עם "${esc(q)}".</p>`;
   gres.hidden = false;
 }
 function goResult(i) {
   const r = glist[i]; if (!r) return;
-  HL = r; gres.hidden = true; gq.blur();
+  gres.hidden = true; gq.blur();
+  if (r.set) { location.hash = 'set-' + r.set; return; }
+  HL = r;
   if (location.hash === r.to) onHash(); else location.hash = r.to;
 }
 gq.addEventListener('input', drawSearch);
@@ -336,13 +342,14 @@ function applyHL() {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'parts', 'articles', 'sched', 'legend'];
+const VIEWS = ['settings', 'cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'parts', 'articles', 'sched', 'legend'];
 function onHash() {
   let h = location.hash.slice(1) || 'cover';
   if (h.startsWith('skill-')) { curSkill = h.slice(6); skView = 'deck'; h = 'skills'; }
   if (h.startsWith('rule-')) { curDoc = h.slice(5); h = 'rules'; }
   if (h.startsWith('parts-')) { window.CGHX && (CGHX.focus = h.slice(6)); h = 'parts'; }
   if (h.startsWith('article-')) { window.CGHX && (CGHX.article = +h.slice(8)); h = 'articles'; }
+  if (h.startsWith('set-')) { window.CGHSET = h.slice(4); h = 'settings'; }
   if (h === 'queue') { h = 'open'; setTimeout(() => $('#queue').scrollIntoView({ behavior: 'smooth' }), 50); }
   if (!VIEWS.includes(h)) h = 'cover';
   route = h; document.body.dataset.route = h;
@@ -362,6 +369,7 @@ function render() {
   if (route === 'inspire') renderInspire();
   if (route === 'sched') renderSched();
   if (window.CGHX) CGHX.render(route);
+  if (window.CGHS) CGHS.render(route);
   applyHL();
   $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
 }
@@ -786,18 +794,19 @@ $('#v-sched').addEventListener('click', async (e) => {
 /* ---------- logo menu ---------- */
 function setMenu() {
   const menu = $('ai-menu'); if (!menu) return;
-  menu.items = [
+  const base = [
     { label: 'רענון מהמקור', onSelect: () => refresh() },
     { label: 'השינויים שלי מהאפליקציה', onSelect: () => { location.hash = 'queue'; } },
     { label: 'הצגה והסתרה של נעצים', onSelect: () => $('#mock').classList.toggle('hidepins') },
     { label: 'איפוס רשימת הבדיקה', onSelect: () => { done = {}; saveDone(); renderPins(); toast('רשימת הבדיקה אופסה'); } }
   ];
+  menu.items = window.CGHS ? CGHS.menuItems(base) : base;
 }
 customElements.whenDefined('ai-menu').then(setMenu).catch(() => {});
 addEventListener('cover-open', (e) => { if (e.detail && String(e.detail.href || '').startsWith('#')) { e.preventDefault && e.preventDefault(); } });
 
 document.addEventListener('click', (e) => { if (!e.target.closest('#devChat')) return; const t = $('#devLine').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('שורת הפתיחה הועתקה. מדביקים בשיחה החדשה'), () => toast('ההעתקה נחסמה. מסמנים את השורה ומעתיקים')); window.open('https://claude.ai/code', '_blank', 'noopener'); });
-window.CGH = { $, $$, esc, inl, ic, toast, ago, SB, SBH, REPO, allSections, skillsLive, RULE_FILES, state: () => S };
+window.CGH = { $, $$, esc, inl, ic, toast, ago, SB, SBH, REPO, allSections, skillsLive, RULE_FILES, micBtn, setMenu, searchAll, goRule: (r) => { HL = r; if (location.hash === r.to) onHash(); else location.hash = r.to; }, state: () => S };
 
 /* ---------- start: show the last copy at once, then read the source ---------- */
 try {
