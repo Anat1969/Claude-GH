@@ -24,13 +24,13 @@ main_sha=$(git rev-parse -q --verify origin/main 2>/dev/null || echo "")
 problems=0
 echo "בדיקת תשתית: $repo"
 if [ -z "$default" ]; then
-  echo "- ענף ראשי: לא ידוע (אין גישה ל-GitHub מהסביבה). בודקים ב-GitHub, Settings, Branches."
+  echo "- ענף ראשי: לא ידוע (אין גישה ל-GitHub מהסביבה). בודקים ב-GitHub, Settings, General, תחת Default branch."
 elif [ "$default" != "main" ]; then
   problems=$((problems+1))
   echo "- תקלה: הענף הראשי הוא \"$default\" ולא main. כל שיחה חדשה נפתחת מהקוד הישן."
   echo "  לתיקון בדפדפן:"
-  echo "  1. https://github.com/$repo/settings/branches"
-  echo "  2. ליד Default branch לוחצים על סמל החצים (Switch to another branch)."
+  echo "  1. https://github.com/$repo/settings (הדף General, לא הדף Branches)."
+  echo "  2. גוללים עד Default branch, ולוחצים על סמל החצים (Switch to another branch)."
   echo "  3. בוחרים main ולוחצים Update, ואז I understand, update the default branch."
   echo "  עד התיקון: בשיחה הזאת עובדים מ-origin/main, לא מהענף שנפתח."
 else

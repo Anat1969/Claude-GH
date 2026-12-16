@@ -2752,7 +2752,7 @@ dir: rtl
    - מריצים: `curl -fsS https://raw.githubusercontent.com/Anat1969/Claude-GH/main/tools/repo-health.sh | bash -s -- "$PWD"`. הסקריפט בודק שהענף הראשי הוא `main` ומונה ענפים עם עבודה שלא מוזגה. קריאה בלבד, אפס פריסות.
    - ב-Vercel (`get_project` לפי שם הריפו, ו-`list_deployments` עם `target=production`): **מחובר** = יש `link` לריפו, והפריסה האחרונה בייצור היא על ה-sha של `main`. אחרת הפרויקט **מנותק**, ומיזוגים לא ייפרסו לבד.
    - תקלה מוצגת לענת בראש השיחה, לפני המשימה, עם הוראות לחיצה. עד שהיא מתקנת: עובדים מ-`origin/main`, ופורסים ידנית.
-   - **ענף ראשי שאינו main:** `github.com/<owner>/<repo>/settings/branches`, ליד Default branch לוחצים על סמל החצים, בוחרים `main`, Update, ואז I understand, update the default branch.
+   - **ענף ראשי שאינו main:** `github.com/<owner>/<repo>/settings` (הדף General, לא הדף Branches שיש בו רק כללי הגנה; תוקן 16.12.2026 אחרי שענת נשלחה לדף הלא נכון), גוללים עד Default branch, לוחצים על סמל החצים, בוחרים `main`, Update, ואז I understand, update the default branch.
    - **פרויקט מנותק:** `vercel.com/<team>/<project>/settings/git`, Connect Git Repository, GitHub, בוחרים את הריפו, Connect. אחר כך ב-Settings, Environments, Production, בודקים ש-Branch Tracking הוא `main`.
    - **שער סוף הודעה חסר** (01.12.2026): הסקריפט מדווח, ו-Claude מריץ את המתקין בתוך קומיט המשימה. כך גם ריפו חדש חוסם מסירה בלי מיזוג.
    - **שני ריפו לאפליקציה אחת** (01.12.2026, ענת: "למה יש שני ריפו?"): ב-Vercel וב-GitHub (`list_repos` לפי השם) בודקים אם יש פרויקט או ריפו נוסף עם אותו שם או אותה כתובת. אם יש, מדווחים בשורה אחת אם זו אותה אפליקציה, ואם כן, ממזגים לריפו אחד ואומרים איזה למחוק.
