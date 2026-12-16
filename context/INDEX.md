@@ -2,7 +2,7 @@
 # מפת ההנחיות
 
 קוראים את `context/CORE.md`, ואחריו רק את הסעיפים שהמשימה צריכה.
-הטעינה המלאה של שלושת המקורות: כ-**66673** טוקנים. הליבה לבדה: כ-**3766** טוקנים (הערכה).
+הטעינה המלאה של שלושת המקורות: כ-**66993** טוקנים. הליבה לבדה: כ-**3766** טוקנים (הערכה).
 
 | מזהה | סעיף | טוקנים (הערכה) | כתובת |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | `cl-2` | הנחיות־העל: 2. תהליך עבודה | 994 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-2.md |
 | `cl-3` | הנחיות־העל: 3. בעלות ולוגו | 322 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-3.md |
 | `cl-4` | הנחיות־העל: 4. מבנה קבוע בכל אפליקציה | 1453 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-4.md |
-| `cl-5` | הנחיות־העל: 5. שפת עיצוב | 1488 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-5.md |
+| `cl-5` | הנחיות־העל: 5. שפת עיצוב | 1625 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-5.md |
 | `cl-6` | הנחיות־העל: 6. נתונים ותשתית | 1214 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-6.md |
 | `cl-7` | הנחיות־העל: 7. כלי אמיתי, לא בכאילו | 284 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-7.md |
 | `cl-8` | הנחיות־העל: 8. בדיקה ומסירה | 1012 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-8.md |
@@ -24,7 +24,7 @@
 | `cl-10a` | הנחיות־העל: 10א. זיכרון משותף בין שיחות | 285 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-10a.md |
 | `cl-10b` | הנחיות־העל: 10ב. עבודה חכמה וכלכלית: מה שענת לא צריכה להגיד שוב | 788 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-10b.md |
 | `cl-11` | הנחיות־העל: 11. חיסכון בטוקנים | 257 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-11.md |
-| `cl-log` | הנחיות־העל: יומן תיקונים | 9905 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-log.md |
+| `cl-log` | הנחיות־העל: יומן תיקונים | 10051 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-log.md |
 | `cl-learned` | הנחיות־העל: למדנו בבנייה | 1756 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/cl-learned.md |
 | `ab-intro` | בניית אפליקציות: פתיחה | 558 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-intro.md |
 | `ab-0.0` | בניית אפליקציות: 0. רמה 999: מה ענת מצפה לו בכל משימה / פתיחה | 2475 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-0.0.md |
@@ -33,7 +33,7 @@
 | `ab-2` | בניית אפליקציות: 2. אפיון לפני קוד, בתוך התשובה | 1350 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-2.md |
 | `ab-3` | בניית אפליקציות: 3. כלי אמיתי, לא בכאילו | 433 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-3.md |
 | `ab-4` | בניית אפליקציות: 4. מבנה קבוע בכל אפליקציה | 1042 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-4.md |
-| `ab-5` | בניית אפליקציות: 5. שפת עיצוב | 991 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-5.md |
+| `ab-5` | בניית אפליקציות: 5. שפת עיצוב | 1009 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-5.md |
 | `ab-6` | בניית אפליקציות: 6. מבנה נתונים דינמי | 392 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-6.md |
 | `ab-7` | בניית אפליקציות: 7. תשתית | 2753 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-7.md |
 | `ab-7a` | בניית אפליקציות: 7א. מהירות | 655 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-7a.md |
@@ -43,7 +43,7 @@
 | `ab-11` | בניית אפליקציות: 11. השבחה בדרך: כל מגע באפליקציה משדרג אותה | 1510 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-11.md |
 | `ab-12` | בניית אפליקציות: 12. כלי AI מאומצים: פועלים אוטומטית | 481 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/ab-12.md |
 | `dl-intro` | שפת העיצוב: פתיחה | 621 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-intro.md |
-| `dl-1` | שפת העיצוב: 1. שכבה קבועה | 1080 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-1.md |
+| `dl-1` | שפת העיצוב: 1. שכבה קבועה | 1098 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-1.md |
 | `dl-2.0` | שפת העיצוב: 2. קריאה ויזואלית ותקשור מידע / פתיחה | 91 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-2.0.md |
 | `dl-2.1` | שפת העיצוב: 2. קריאה ויזואלית ותקשור מידע / 2.1 היררכיה, השחרה והבלטה | 319 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-2.1.md |
 | `dl-2.2` | שפת העיצוב: 2. קריאה ויזואלית ותקשור מידע / 2.2 צבע עם משמעות | 253 | https://raw.githubusercontent.com/Anat1969/Claude-GH/main/context/sections/dl-2.2.md |
