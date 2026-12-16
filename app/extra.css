@@ -184,3 +184,20 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-flex;gap:8px;align-it
 #setMain .note a{color:inherit}
 @media (max-width:900px){#v-settings .page{display:flex;flex-direction:column}#v-settings .side{display:contents}#setList{order:0;margin-bottom:0}#setMain{order:1}#setRules{order:2}}
 #setList{width:100%}
+
+/* ---------- בורדו מוביל: צבע אחד שאומר "כאן פועלים" ----------
+   פחם אומר איפה אני (נבחר). בורדו אומר מה עושים עכשיו: הפעולה הראשית, הצעד הבא, ומה שאפשר לשנות. */
+.btn.pri{background:var(--bordo);color:#fff}
+.btn.pri:hover{background:color-mix(in srgb,var(--bordo) 86%,#000)}
+:focus-visible{outline-color:var(--bordo)}
+.how div:nth-child(2){box-shadow:inset 3px 0 0 var(--bordo)}
+[dir=rtl] .how div:nth-child(2){box-shadow:inset -3px 0 0 var(--bordo)}
+.how div:nth-child(2) .lbl{color:var(--bordo);font-weight:500}
+.gsearch input:focus{outline:2px solid var(--bordo);outline-offset:0}
+.it:not(.h):not(.t):hover{border-inline-start-color:var(--bordo)}
+.rrow:hover,.srow:hover,.pmap a:hover,.feed a:hover{box-shadow:inset -3px 0 0 var(--bordo),var(--sh2)}
+.rrow[aria-pressed=true],.srow[aria-current=true]{box-shadow:inset -4px 0 0 var(--bordo)}
+.addbox>.lbl:first-child{color:var(--bordo);font-weight:500}
+#setMain .note a,.since a,main p a{color:var(--bordo)}
+.sic:not(:disabled):hover svg,.stog:hover svg{stroke:var(--bordo)}
+.brand:hover svg{color:var(--bordo)}
