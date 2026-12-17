@@ -1,0 +1,98 @@
+{
+ "title": "קורלציות",
+ "kicker": "כל מחלקה מחזיקה מפה אחת",
+ "promise": "שולחן האור של אשדוד",
+ "closeBig": "לראות מה הולך יחד עם מה",
+ "close": "מודדים, מגלים, מתכננים",
+ "url": "korelaztiot.vercel.app",
+ "owner": "עיריית אשדוד",
+ "style": "film",
+ "colors": {
+  "ink": "#15191c",
+  "accent": "#ffe45c"
+ },
+ "voice": "Aoede",
+ "music": "carousel",
+ "musicVolume": 0.5,
+ "ready": ".topbar",
+ "sayTitle": "בעיר, כל מחלקה מחזיקה מפה אחת. מה שקורה בין המפות נשאר בלי בעלים.",
+ "sayClose": "קורלציות. שולחן האור של אשדוד.",
+ "scenes": [
+  {
+   "goto": "/",
+   "ready": "app-cover",
+   "insight": "שכבה על שכבה, עד שמתגלה קו",
+   "say": "קורלציות מניחה את שכבות העיר זו על זו, כמו שקפים על שולחן אור.",
+   "hold": 900
+  },
+  {
+   "goto": "/know",
+   "ready": "[data-testid=\"discoveries\"]",
+   "insight": "המכונה בודקת כל זוג של שכבות",
+   "say": "המכונה בודקת כל זוג של שכבות, ומשאירה רק קשרים שעומדים בבדיקות.",
+   "steps": [
+    {
+     "scroll": 420
+    },
+    {
+     "wait": 700
+    }
+   ]
+  },
+  {
+   "goto": "/works?o=sea-article",
+   "ready": "[data-testid=\"fig\"]",
+   "insight": "מי מקרר את אשדוד: העצים או הים?",
+   "say": "מקרה אחד. מי מקרר את אשדוד, העצים או הים? במבט ראשון, דווקא המקומות הירוקים חמים יותר.",
+   "steps": [
+    {
+     "hover": ".fig-pair",
+     "pause": 900
+    }
+   ]
+  },
+  {
+   "goto": "/works?o=sea-paper",
+   "ready": "[data-testid=\"certainty\"]",
+   "insight": "באותו מרחק מהים, התמונה מתהפכת",
+   "say": "אבל כשמשווים רק רובעים באותו מרחק מהים, התמונה מתהפכת. רובע ירוק יותר הוא רובע קריר יותר.",
+   "steps": [
+    {
+     "hover": ".ev-row",
+     "pause": 900
+    },
+    {
+     "hover": "[data-testid=\"certainty\"]",
+     "pause": 900
+    }
+   ]
+  },
+  {
+   "goto": "/works",
+   "ready": "[data-testid=\"work-card\"]",
+   "insight": "כל שאלה, בארבע דרכי חשיבה",
+   "say": "כל שאלה נכתבת בארבע דרכים: כתבה, מאמר, מסה ויצירה. ולכל עובדה יש מקור.",
+   "steps": [
+    {
+     "hover": "[data-testid=\"work-card\"]",
+     "pause": 700
+    },
+    {
+     "scroll": 300
+    }
+   ]
+  },
+  {
+   "goto": "/use?tab=trust",
+   "ready": "[data-testid=\"trust-check\"]",
+   "insight": "וכמה אפשר לסמוך על כל זה",
+   "say": "ודף אחד עונה ביושר על השאלה החשובה: כמה אפשר לסמוך על כל זה.",
+   "steps": [
+    {
+     "hover": "[data-testid=\"trust-check\"]",
+     "pause": 900
+    }
+   ]
+  }
+ ]
+}
