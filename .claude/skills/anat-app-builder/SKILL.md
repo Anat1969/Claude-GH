@@ -313,7 +313,8 @@ description: הסקיל המאוחד של ענת לבניית אפליקציות
 - **Playwright מול `vite preview`,** עם מוקים לכל קריאות השרת וסשן מזויף. בודקים:
   - לחיצה על כל כפתור, לשונית ופריט, ושהבקשה הנכונה נשלחת.
   - נייד בלי גלילה אופקית.
-  - `Page.getInstallabilityErrors` ריק.
+  - `Page.getInstallabilityErrors` ריק (`tools/install-check.cjs`).
+  - בלי חפיפות בשבעה רוחבים (`tools/overlap-check.cjs`).
   - הפחתת תנועה.
   - צילומי מסך, ומסתכלים עליהם בעין.
 - **לפני מסירה:**
