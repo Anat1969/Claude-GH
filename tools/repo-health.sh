@@ -55,6 +55,11 @@ open=0; unmerged=""
 for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/ | grep -v -e '^origin/HEAD$' -e '^origin/main$' -e '^origin$'); do
   open=$((open+1))
   n=$([ -n "$main_sha" ] && git rev-list --count "origin/main..$ref" 2>/dev/null || echo "?")
+  # a squash merge leaves the commits "unmerged" although their content is in main: when a merge into main would change nothing, the branch holds no work
+  if [ "$n" != "0" ] && [ "$n" != "?" ]; then
+    merged_tree=$(git merge-tree --write-tree "origin/main" "$ref" 2>/dev/null | head -1)
+    [ -n "$merged_tree" ] && [ "$merged_tree" = "$(git rev-parse "origin/main^{tree}" 2>/dev/null)" ] && n=0
+  fi
   if [ "$n" != "0" ]; then
     last=$(git log -1 --format=%cs "$ref" 2>/dev/null)
     unmerged="$unmerged ${ref#origin/}($n,$last)"
