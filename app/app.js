@@ -342,13 +342,14 @@ function applyHL() {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['settings', 'cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'parts', 'articles', 'sched', 'legend'];
+const VIEWS = ['settings', 'cover', 'open', 'anatomy', 'rules', 'skills', 'inspire', 'parts', 'articles', 'sched', 'legend', 'grammar'];
 function onHash() {
   let h = location.hash.slice(1) || 'cover';
   if (h.startsWith('skill-')) { curSkill = h.slice(6); skView = 'deck'; h = 'skills'; }
   if (h.startsWith('rule-')) { curDoc = h.slice(5); h = 'rules'; }
   if (h.startsWith('parts-')) { window.CGHX && (CGHX.focus = h.slice(6)); h = 'parts'; }
   if (h.startsWith('article-')) { window.CGHX && (CGHX.article = +h.slice(8)); h = 'articles'; }
+  if (h.startsWith('grammar-')) { const n = +h.slice(8); if (window.CGHG && n >= 1 && n <= 7) { CGHG.q = n; CGHG.row = -1; } h = 'grammar'; }
   if (h.startsWith('set-')) { window.CGHSET = h.slice(4); h = 'settings'; }
   if (h === 'queue') { h = 'open'; setTimeout(() => $('#queue').scrollIntoView({ behavior: 'smooth' }), 50); }
   if (!VIEWS.includes(h)) h = 'cover';
@@ -370,6 +371,7 @@ function render() {
   if (route === 'sched') renderSched();
   if (window.CGHX) CGHX.render(route);
   if (window.CGHS) CGHS.render(route);
+  if (window.CGHG) CGHG.render(route);
   applyHL();
   $('#footSrc').textContent = `המקור: github.com/${REPO} · גרסה ${String(S.sha || 'main').slice(0, 7)}`;
 }

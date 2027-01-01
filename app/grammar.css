@@ -1,0 +1,107 @@
+/* דף "דקדוק": שבע השאלות. צבע לכל שאלה, ובורדו רק לצעד הבא. */
+:root{--p-grammar:#2f4858;--q0:#8b8a85;--q1:#2c5d8f;--q2:#5b4a9e;--q3:#1f7a8a;--q4:#6e7421;--q5:#8a5a2b;--q6:#3f4f6b;--q7:#7d4a7a}
+body[data-route=grammar]{--page:var(--p-grammar)}
+#v-grammar h1 .n{font-weight:500}
+#grSub{margin:6px 0 0;font-weight:400;font-size:17px;color:var(--ink2)}#grSub b{font-weight:600;color:var(--ink)}
+
+/* המקרא: "הכול" לבד, ואחריו שבעה כפתורים ברוחב אחד */
+.grleg{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:8px;margin-bottom:24px;align-items:stretch}
+.grq{flex-direction:column;gap:4px;padding:10px 8px;min-height:84px;font-size:14px;line-height:1.25;text-align:center;color:var(--q);box-shadow:var(--sh),inset 0 -3px 0 var(--q);transition:box-shadow .18s,background .18s}
+.grq span{color:var(--ink)}
+.grq .n{font-size:20px;font-weight:300;color:var(--q)}
+.grq svg{width:20px;height:20px}
+.grq:hover{box-shadow:var(--sh2),inset 0 -5px 0 var(--q)}
+.grq.all{min-width:84px;margin-inline-end:10px}
+.grq[aria-pressed=true]{background:var(--sel);color:#fff;box-shadow:inset 0 -4px 0 var(--q)}
+.grq[aria-pressed=true] span,.grq[aria-pressed=true] .n{color:#fff}
+
+/* כפתור תפעול: אייקון שקוף, לא כפתור תוכן */
+.gop{border:0;background:transparent;display:inline-flex;align-items:center;gap:5px;padding:6px;min-width:32px;min-height:32px;justify-content:center;cursor:pointer;color:var(--g2);font:inherit;font-size:13px;transition:background .15s,color .15s}
+.gop:hover{background:var(--g5);color:var(--ink)}
+.gop.nav{color:var(--bordo)}.gop.nav:hover{background:color-mix(in srgb,var(--bordo) 9%,transparent);color:var(--bordo)}
+
+/* הכרטיס */
+.grcard{background:var(--paper);box-shadow:var(--sh2);padding:20px 22px;display:grid;gap:12px;align-content:start}
+.grcard h2{margin:0;font:300 30px/1.15 var(--head);display:flex;gap:10px;align-items:center}
+.grcard h2 svg{width:28px;height:28px;stroke-width:1.4}
+.grcard p{margin:0}
+.grcard .ins{font-size:19px;line-height:1.45}
+.grhead{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--q);padding-bottom:6px}
+.grnav{display:flex;gap:2px}
+.grch{font-size:15px;color:var(--ink2)}.grch .lbl{display:block}
+.grspec{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--g5);padding:12px;min-height:60px}
+.grspec .chip{cursor:default}
+.gtxt{font-size:15px;color:var(--ink2)}
+.gstep{padding:6px 12px;font-size:14px}
+.gstep.past{color:var(--g3);background:var(--paper)}.gstep.now{background:var(--sel);color:#fff}.gstep.nxt{background:var(--bordo);color:#fff;box-shadow:var(--sh)}
+.gfind{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--paper);padding:5px 8px;font-size:14px;color:var(--g3)}
+.gfind svg{width:15px;height:15px}
+.gth{display:inline-flex;gap:6px;align-items:center;font:500 14px var(--head);border-bottom:2px solid var(--g1);padding:4px 6px}
+.gth .arr .up{border-bottom-color:var(--page)}
+.gval{display:grid;padding:4px 10px;border-inline-start:4px solid;background:var(--paper)}
+.gval b{font-size:22px;font-weight:300}.gval i{font-style:normal;font-size:12px;color:var(--g2)}
+.gval.ok{border-color:var(--good)}.gval.ok b{color:var(--good)}.gval.mid{border-color:var(--warn)}.gval.mid b{color:var(--warn)}.gval.bad{border-color:var(--bad)}.gval.bad b{color:var(--bad)}
+.grstat{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
+.gst{display:flex;gap:8px;align-items:center}
+.gst i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--g4)}
+.gst.ok i{background:var(--good)}.gst.mid i{background:var(--warn)}
+.grdepth{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grsum,.grover{margin:0;padding-inline-start:20px;display:grid;gap:6px;font-size:16px}
+.grdet{margin:0;display:grid;gap:2px;font-size:15px}
+.grdet dt{font:400 12px var(--mono);color:var(--g2);margin-top:8px}.grdet dt.bad{color:var(--bad)}.grdet dd{margin:0}
+.grsee{display:grid;gap:8px;font-size:16px}
+.gnext .btn{display:inline-flex;gap:8px;align-items:center}
+
+/* הפס */
+.grmain{display:grid;gap:10px;align-content:start}
+#grIns{margin:0;font-size:20px;line-height:1.4}
+#grStrip{overflow-x:auto;background:var(--paper);box-shadow:var(--sh);padding:10px}
+#grStrip svg{display:block;width:100%;min-width:640px;height:auto;font-family:var(--body)}
+.gwk{stroke:var(--g4);stroke-width:1;stroke-dasharray:2 4}
+.gbase{stroke:var(--g4);stroke-width:1}
+.gmon{font:500 12px var(--head);fill:var(--ink)}.gday{font:400 10px var(--num);fill:var(--g3)}
+.glab{cursor:pointer}.glab text{font-size:14px;fill:var(--q);font-weight:600}
+.ghit{fill:transparent;transition:fill .15s}.glab:hover .ghit{fill:var(--g5)}
+.gnum{font:300 17px var(--num);fill:var(--q);text-anchor:end}
+[dir=rtl] .gnum{text-anchor:start}
+.gsq{fill:var(--q);stroke:var(--q);stroke-width:1.5;cursor:pointer;transition:opacity .2s,stroke-width .15s}
+.gsq.first{fill:var(--paper)}
+.gsq:hover{stroke-width:3.5}
+.gsq.sel{stroke:var(--ink);stroke-width:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.gsq.off{opacity:.12}
+.grow.dim{opacity:.22}
+.gok{fill:var(--good)}.geye{fill:var(--warn)}
+.grkey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
+.grkey span{display:inline-flex;gap:6px;align-items:center}
+.grkey i{width:11px;height:11px;display:inline-block;border:1.5px solid var(--g2)}
+.grkey i.f{background:var(--g2)}.grkey i.c{border-radius:50%;border:0;background:var(--good)}.grkey i.e{border-radius:50%;border:0;background:var(--warn)}
+
+/* הטבלה */
+.grtable{margin-top:28px}
+.grbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:8px}
+.grbar h2{margin:0;font:500 20px var(--head);flex:none}
+.grfind{display:flex;align-items:center;gap:2px;padding:0;background:transparent;flex:1 1 260px;max-width:420px;border:1px solid var(--line)}
+.grfind input{flex:1;border:0;background:transparent;font:inherit;padding:8px 10px;min-width:0;color:var(--ink)}
+.grfind input:focus{outline:2px solid var(--bordo);outline-offset:1px}
+.grfind .gop[aria-pressed=true]{color:var(--bad)}
+#grSort{margin:0;display:flex;gap:4px;align-items:center;flex-wrap:wrap}#grSort b{color:var(--ink);font-weight:600}
+#grTb{max-height:70vh;overflow:auto;box-shadow:var(--sh)}
+#grTb table.sort tr.sel{background:color-mix(in srgb,var(--q) 12%,var(--paper));box-shadow:inset -4px 0 0 var(--q)}
+#grTb td.d{text-align:start}
+#grTb td.gq{color:var(--q);white-space:nowrap;font-size:14px}#grTb td.gq svg{vertical-align:-4px;margin-inline-end:6px;width:16px;height:16px}
+#grTb td.gt{font-size:16px;min-width:260px}
+
+@media (max-width:900px){
+  .grleg{grid-template-columns:repeat(4,minmax(0,1fr))}.grq.all{margin:0}.grq.all::after{display:none}
+  #v-grammar .page{grid-template-columns:minmax(0,1fr)}
+  .grcard{padding:16px;min-width:0}.grcard h2{font-size:26px}
+  #grTb{max-height:none;overflow:visible}
+  #grTb table.sort,#grTb tbody{display:block}
+  #grTb thead{display:block}#grTb thead tr{display:flex}#grTb th{flex:1;position:static}#grTb th button{padding:8px 4px;font-size:13px}
+  #grTb tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;padding:8px 6px;border-bottom:1px solid var(--g4)}
+  #grTb tbody td{border:0;padding:0}
+  #grTb td.gq span{display:none}
+  #grTb td.gt{grid-column:1/-1;min-width:0;padding-top:4px}
+}
+@media (prefers-reduced-motion:reduce){.grq,.gsq,.gop,.ghit{transition:none}}
+.grcard>*{min-width:0}
