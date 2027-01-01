@@ -44,13 +44,16 @@ const LOCAL = process.env.UI_GATE_LOCAL;
         const inHead = b.closest('th'), native = b.closest('ai-menu, app-cover');
         if (native || b instanceof SVGElement) return; // סימן בתוך שרטוט נבדק בעין
         const glyph = txt && !/[\p{L}\p{N}]/u.test(txt); // סימן בודד כמו ✕ הוא אייקון
-        if (txt && !glyph && !hasIcon && !hasBg && !hasSh && !inHead && s.textDecorationLine === 'none') flat.push(name(b));
-        if (hasBg && bg.r < 14 && bg.g < 14 && bg.b < 14 && bg.a > 0.9) black.push(name(b));
+        // הצורה יכולה לשבת על ילד (סמן מפה: מעטפת שקופה, ובתוכה תמונה ותווית), ולכן מסתכלים גם פנימה
+        const inner = s.backgroundImage !== 'none' || [...b.querySelectorAll('*')].some((c) => { const cs = getComputedStyle(c); return rgb(cs.backgroundColor).a > 0.04 || cs.boxShadow !== 'none' || cs.backgroundImage !== 'none'; });
+        if (txt && !glyph && !hasIcon && !hasBg && !hasSh && !inner && !inHead && s.textDecorationLine === 'none') flat.push(name(b));
+        // שחור וכמעט שחור: פחם הנבחר הוא 51,51,47, ולכן כל מה שמתחת ל-40 בשלושת הערוצים נחשב שחור
+        if (hasBg && bg.r < 40 && bg.g < 40 && bg.b < 40 && bg.a > 0.9) black.push(name(b));
         const bw = parseFloat(s.borderTopWidth), bc = rgb(s.borderTopColor);
         if (bw >= 1 && bc.a > 0.25 && s.borderTopStyle !== 'none' && hasBg) framed.push(name(b));
       });
       if (flat.length) F.push(`2 אפשר ללחוץ: ${flat.length} כפתורים שנראים כמו טקסט (בלי רקע, צל או אייקון): ${flat.slice(0, 4).join(' | ')}`);
-      if (black.length) F.push(`2 אפשר ללחוץ: ${black.length} כפתורים בשחור מלא: ${black.slice(0, 4).join(' | ')}`);
+      if (black.length) F.push(`2 אפשר ללחוץ: ${black.length} כפתורים בשחור או כמעט שחור (נבחר הוא פחם, לא שחור): ${black.slice(0, 4).join(' | ')}`);
       if (framed.length) W.push(`2 אפשר ללחוץ: ${framed.length} כפתורים עם קו מסגרת גלוי: ${framed.slice(0, 4).join(' | ')}`);
       let moved = [], blink = [];
       for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (e) { continue; }
@@ -64,6 +67,8 @@ const LOCAL = process.env.UI_GATE_LOCAL;
       // 3. איפה אני, ומה הצעד הבא? מקום אחד מסומן, ובורדו רק על מה שפועלים בו
       if (nav) { const cur = nav.querySelectorAll('[aria-current]').length; if (cur > 1) F.push(`3 איפה אני: ${cur} לשוניות מסומנות כנוכחית`); if (cur === 0) W.push('3 איפה אני: אין לשונית מסומנת (תקין רק בכריכה)'); }
       const isBordo = (c) => c.a > 0.6 && c.r > 95 && c.r < 150 && c.g < 60 && c.b < 70;
+      const acts = [...document.querySelectorAll('a, button, [role=button]')].filter(vis);
+      if (acts.length > 3 && !acts.some((e) => { const s = getComputedStyle(e); return isBordo(rgb(s.backgroundColor)) || isBordo(rgb(s.color)) || isBordo(rgb(s.borderBottomColor)); })) W.push('3 הצעד הבא: אין בדף אף פעולה בבורדו (הצעד הבא והפעולה הראשית מסומנים בבורדו)');
       const deco = [...document.querySelectorAll('main *, section *')].filter((e) => vis(e) && e.children.length === 0 && e.textContent.trim().length > 12 && isBordo(rgb(getComputedStyle(e).color)) && !e.closest('a, button, [role=button], label, .lbl, summary, ai-menu'));
       if (deco.length) W.push(`3 הצעד הבא: בורדו על ${deco.length} קטעי טקסט שאינם פעולה: ${deco.slice(0, 2).map(name).join(' | ')}`);
 
@@ -79,15 +84,22 @@ const LOCAL = process.env.UI_GATE_LOCAL;
       const box = bar ? bar.getBoundingClientRect() : null;
       return { F, W, bar: box ? [Math.round(box.height), Math.round(box.top), bar.querySelectorAll('a').length] : null, n: btns.length };
     });
-    r.F.forEach((f) => fails.push(`${url.replace(base, '') || '/'}  ${f}`)); r.W.forEach((w) => warns.push(`${url.replace(base, '') || '/'}  ${w}`));
+    const where = url.replace(base, '') || '/';
+    // דף ריק, חסום או שלא נטען אינו "עבר": אין מה לבדוק בו
+    if (!r.bar && r.n === 0) r.F.unshift('0 הדף ריק או חסום: אין סרגל ואין אף כפתור, ולכן דבר לא נבדק');
+    r.F.forEach((f) => fails.push([where, f])); r.W.forEach((w) => warns.push([where, w]));
     bars.push([url, r.bar]);
   }
   // 3. הסרגל הראשי זהה בכל הדפים: אותו גובה, אותו מקום, אותם כפתורים
-  const sig = bars.filter((b) => b[1]).map((b) => b[1].join(',')); if (new Set(sig).size > 1) fails.push(`3 איפה אני: הסרגל הראשי משתנה בין דפים (גובה, מקום, מספר כפתורים): ${bars.map((b) => (b[1] || []).join('/')).join('  ')}`);
+  const sig = bars.filter((b) => b[1]).map((b) => b[1].join(',')); if (new Set(sig).size > 1) fails.push(['כל הדפים', `3 איפה אני: הסרגל הראשי משתנה בין דפים (גובה, מקום, מספר כפתורים): ${bars.map((b) => (b[1] || []).join('/')).join('  ')}`]);
   await browser.close();
   console.log(`שער דקדוק הממשק: ${pages.length} דפים`);
-  fails.forEach((f) => console.log('נכשל  ' + f)); warns.forEach((w) => console.log('לבדוק ' + w));
+  // בעיה שחוזרת בכמה דפים מודפסת פעם אחת, עם רשימת הדפים, כדי שמספר הכישלונות יהיה מספר הבעיות
+  const stem = (t) => t.replace(/\d+/g, '#').split(': ').slice(0, 2).join(': '); // אותה בעיה, גם כשהמספר והדוגמאות שונים בין הדפים
+  const group = (list) => { const m = new Map(); list.forEach(([w, t]) => { const k = stem(t), g = m.get(k) || { t, ws: [] }; g.ws.push(w); m.set(k, g); }); return [...m.values()].map(({ t, ws }) => `${ws.length === pages.length && pages.length > 1 ? 'כל הדפים' : ws.join(', ')}  ${t}`); };
+  const gf = group(fails), gw = group(warns);
+  gf.forEach((f) => console.log('נכשל  ' + f)); gw.forEach((w) => console.log('לבדוק ' + w));
   console.log('בעין, על צילום מסך: 5 טוב או רע (רמזור עם מספר וטווח, ורק למה שנמדד) · 6 מה קשור למה (בחירה במקרא משנה את כל המבטים) · 7 העיקר בולט והפירוט מתקפל');
-  console.log(fails.length ? `נכשל: ${fails.length} כישלונות, ${warns.length} לבדיקה` : `עבר: 0 כישלונות, ${warns.length} לבדיקה`);
+  console.log(gf.length ? `נכשל: ${gf.length} כישלונות, ${gw.length} לבדיקה` : `עבר: 0 כישלונות, ${gw.length} לבדיקה`);
   process.exit(fails.length ? 1 : 0);
 })();
